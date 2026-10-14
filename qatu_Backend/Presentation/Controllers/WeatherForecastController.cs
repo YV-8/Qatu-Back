@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 
-namespace qatu_Backend.Controllers
+namespace qatu_Backend.Presentation.Controllers
 {
     [ApiController]
     [Route("[controller]")]
