@@ -1,4 +1,4 @@
-namespace qatu_Backend
+namespace qatu_Backend.Domain.Entities
 {
     public class WeatherForecast
     {

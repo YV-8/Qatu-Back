@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using qatu_Backend.Domain.Entities;
 
 namespace qatu_Backend.Presentation.Controllers
 {
