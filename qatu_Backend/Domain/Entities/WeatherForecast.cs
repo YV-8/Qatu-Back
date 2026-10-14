@@ -6,8 +6,16 @@ namespace qatu_Backend.Domain.Entities
 
         public int TemperatureC { get; set; }
 
-        public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
+        public int TemperatureF { get; set; }
 
         public string? Summary { get; set; }
+
+        public WeatherForecast (DateOnly date , int temperatureC  , string? summary)
+        {
+            Date = date;
+            TemperatureC = temperatureC;
+            TemperatureF = 32 + (int)(TemperatureC / 0.5556);
+            Summary = summary;
+        }
     }
 }
