@@ -1,0 +1,582 @@
+{
+	"info": {
+		"_postman_id": "326e4da9-9d9d-4489-87b0-64029686b687",
+		"name": "QATU backend endpoints",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "45183463",
+		"_collection_link": "https://josecarlos-9679269.postman.co/workspace/Jose-Carlos's-Workspace~ca7fbfe8-77e8-4912-8cc7-f1ea23d7b0de/collection/45183463-326e4da9-9d9d-4489-87b0-64029686b687?action=share&source=collection_link&creator=45183463"
+	},
+	"item": [
+		{
+			"name": "Catalog",
+			"item": [
+				{
+					"name": "Catalog",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{PROTOCOL}}://{{HOST}}:{{PORT}}/{{BASEPATH}}/catalog",
+							"protocol": "{{PROTOCOL}}",
+							"host": [
+								"{{HOST}}"
+							],
+							"port": "{{PORT}}",
+							"path": [
+								"{{BASEPATH}}",
+								"catalog"
+							]
+						}
+					},
+					"response": [
+						{
+							"name": "200 OK",
+							"originalRequest": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{PROTOCOL}}://{{HOST}}:{{PORT}}/{{BASEPATH}}/catalog?search_query=teclado&brand=logitech&category=Electronica;Gamming&minPrice=150&maxPrice=700&sellerName=Invictus&page=1&limit=12",
+									"protocol": "{{PROTOCOL}}",
+									"host": [
+										"{{HOST}}"
+									],
+									"port": "{{PORT}}",
+									"path": [
+										"{{BASEPATH}}",
+										"catalog"
+									],
+									"query": [
+										{
+											"key": "search_query",
+											"value": "teclado"
+										},
+										{
+											"key": "brand",
+											"value": "logitech"
+										},
+										{
+											"key": "category",
+											"value": "Electronica;Gamming"
+										},
+										{
+											"key": "minPrice",
+											"value": "150"
+										},
+										{
+											"key": "maxPrice",
+											"value": "700"
+										},
+										{
+											"key": "sellerName",
+											"value": "Invictus"
+										},
+										{
+											"key": "page",
+											"value": "1"
+										},
+										{
+											"key": "limit",
+											"value": "12"
+										}
+									]
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"description": "",
+									"type": "text"
+								}
+							],
+							"cookie": [
+								{
+									"expires": "Invalid Date",
+									"domain": "",
+									"path": ""
+								}
+							],
+							"body": "{\n    \"data\": [\n        {\n            \"productId\": \"prod_101\",\n            \"name\": \"Teclado Mecánico RGB\",\n            \"brand\": \"Logitech\",\n            \"category\": [\n                {\n                    \"categoryId\": \"1\",\n                    \"name\":\"Electrónica\"\n                }\n            ],\n            \"price\": 450.5,\n            \"currency\": \"BOB\",\n            \"status\": \"AVAILABLE\",\n            \"availableQuantity\": 15,\n            \"thumbnailUrl\": \"https://cdn.qatu.com/products/prod_101_thumb.jpg\",\n            \"sellerName\": \"TechStore Bolivia\"\n        },\n        {\n            \"productId\": \"prod_102\",\n            \"name\": \"Teclado Inalámbrico Compacto\",\n            \"brand\": \"RedDragon\",\n            \"category\": [\n                {\n                    \"categoryId\": \"1\",\n                    \"name\":\"Electrónica\"\n                }\n            ],\n            \"price\": 210,\n            \"currency\": \"BOB\",\n            \"status\": \"AVAILABLE\",\n            \"availableQuantity\": 8,\n            \"thumbnailUrl\": \"https://cdn.qatu.com/products/prod_102_thumb.jpg\",\n            \"sellerName\": \"Gadgets Center\"\n        },\n        {\n            \"productId\": \"prod_103\",\n            \"name\": \"Teclado Mecánico RGB 80%\",\n            \"brand\": \"Corsair\",\n            \"category\": [\n                {\n                    \"categoryId\": \"1\",\n                    \"name\":\"Electrónica\"\n                }\n            ],\n            \"price\": 450.5,\n            \"currency\": \"BOB\",\n            \"status\": \"AVAILABLE\",\n            \"availableQuantity\": 15,\n            \"thumbnailUrl\": \"https://cdn.qatu.com/products/prod_103_thumb.jpg\",\n            \"sellerName\": \"TechStore Bolivia\"\n        },\n        {\n            \"productId\": \"prod_104\",\n            \"name\": \"Teclado Inalámbrico Extenso\",\n            \"brand\": \"DeepCool\",\n            \"category\": [\n                {\n                    \"categoryId\": \"1\",\n                    \"name\":\"Electrónica\"\n                }\n            ],\n            \"price\": 210,\n            \"currency\": \"BOB\",\n            \"status\": \"AVAILABLE\",\n            \"availableQuantity\": 8,\n            \"thumbnailUrl\": \"https://cdn.qatu.com/products/prod_104_thumb.jpg\",\n            \"sellerName\": \"Gadgets Center\"\n        },\n        {\n            \"productId\": \"prod_105\",\n            \"name\": \"Teclado Mecánico RGB 30%\",\n            \"brand\": \"Dell\",\n            \"category\": [\n                {\n                    \"categoryId\": \"1\",\n                    \"name\":\"Electrónica\"\n                }\n            ],\n            \"price\": 450.5,\n            \"currency\": \"BOB\",\n            \"status\": \"AVAILABLE\",\n            \"availableQuantity\": 15,\n            \"thumbnailUrl\": \"https://cdn.qatu.com/products/prod_105_thumb.jpg\",\n            \"sellerName\": \"TechStore Bolivia\"\n        },\n        {\n            \"productId\": \"prod_106\",\n            \"name\": \"Teclado Inalámbrico Compacto digital\",\n            \"brand\": \"Logitech\",\n            \"category\": [\n                {\n                    \"categoryId\": \"1\",\n                    \"name\":\"Electrónica\"\n                }\n            ],\n            \"price\": 210,\n            \"currency\": \"BOB\",\n            \"status\": \"AVAILABLE\",\n            \"availableQuantity\": 8,\n            \"thumbnailUrl\": \"https://cdn.qatu.com/products/prod_106_thumb.jpg\",\n            \"sellerName\": \"Gadgets Center\"\n        },\n        {\n            \"productId\": \"prod_107\",\n            \"name\": \"Teclado Mecánico RGB 100%\",\n            \"brand\": \"Knup\",\n            \"category\": [\n                {\n                    \"categoryId\": \"1\",\n                    \"name\":\"Electrónica\"\n                }\n            ],\n            \"price\": 450.5,\n            \"currency\": \"BOB\",\n            \"status\": \"AVAILABLE\",\n            \"availableQuantity\": 15,\n            \"thumbnailUrl\": \"https://cdn.qatu.com/products/prod_107_thumb.jpg\",\n            \"sellerName\": \"TechStore Bolivia\"\n        },\n        {\n            \"productId\": \"prod_108\",\n            \"name\": \"Teclado Inalámbrico Compacto membrana\",\n            \"brand\": \"Tomate\",\n            \"category\": [\n                {\n                    \"categoryId\": \"1\",\n                    \"name\":\"Electrónica\"\n                }\n            ],\n            \"price\": 210,\n            \"currency\": \"BOB\",\n            \"status\": \"AVAILABLE\",\n            \"availableQuantity\": 8,\n            \"thumbnailUrl\": \"https://cdn.qatu.com/products/prod_108_thumb.jpg\",\n            \"sellerName\": \"Gadgets Center\"\n        }\n    ],\n    \"pagination\": {\n        \"currentPage\": 1,\n        \"pageSize\": 12,\n        \"totalItems\": 8,\n        \"totalPages\": 10\n    }\n}"
+						},
+						{
+							"name": "400 - BR - Query Too Large",
+							"originalRequest": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{PROTOCOL}}://{{HOST}}:{{PORT}}/{{BASEPATH}}/catalog?search_query=adfjknsssssssssssssssssssssssssssssssssssssssssssjkfsdjnkasdfjnkdfsnjksdfajnkfasdnjkfsdajknsfadnjkfasdnjkdfaskjnjdnkfjknadfsjknadfsnjkasdfnjkdfasnjkfadsnjkdfasknjadfsnjkfanjkadfsnjkfnjkadsnjkadfsnjkadfsnjkasdfnjkdfasknjasdfkjndfsknjdfsnjkdfasnjkdfasnjkfsdakjnfdaskjndsnjkfaknjadfsjndfsajkndfsaknjdfsjknfsdanjkweuihgdfsgbjjgkdfbjkdfgsbjkfsdgjbksdfgjbdfsgbjkdfgsbjksdfgbjkdfgsbjkdfgsjdfgbjkdfgsbjkdfgsbjkdfgbjkdfgsbjksdfgbjksdfgjbkdfgjkbsdkj",
+									"protocol": "{{PROTOCOL}}",
+									"host": [
+										"{{HOST}}"
+									],
+									"port": "{{PORT}}",
+									"path": [
+										"{{BASEPATH}}",
+										"catalog"
+									],
+									"query": [
+										{
+											"key": "search_query",
+											"value": "adfjknsssssssssssssssssssssssssssssssssssssssssssjkfsdjnkasdfjnkdfsnjksdfajnkfasdnjkfsdajknsfadnjkfasdnjkdfaskjnjdnkfjknadfsjknadfsnjkasdfnjkdfasnjkfadsnjkdfasknjadfsnjkfanjkadfsnjkfnjkadsnjkadfsnjkadfsnjkasdfnjkdfasknjasdfkjndfsknjdfsnjkdfasnjkdfasnjkfsdakjnfdaskjndsnjkfaknjadfsjndfsajkndfsaknjdfsjknfsdanjkweuihgdfsgbjjgkdfbjkdfgsbjkfsdgjbksdfgjbdfsgbjkdfgsbjksdfgbjkdfgsbjkdfgsjdfgbjkdfgsbjkdfgsbjkdfgbjkdfgsbjksdfgbjksdfgjbkdfgjkbsdkj"
+										}
+									]
+								}
+							},
+							"status": "Bad Request",
+							"code": 400,
+							"_postman_previewlanguage": null,
+							"header": null,
+							"cookie": [],
+							"body": "{\n  \"error\": {\n    \"code\": \"QUERY_TOO_LONG\",\n    \"message\": \"The search allows up to 100 characters\",\n    \"details\": [\n      {\n        \"field\": \"q\",\n        \"issue\": \"max_length_100\"\n      }\n    ],\n    \"requestId\": \"7c1f0d9e\"\n  }\n}"
+						},
+						{
+							"name": "400 - BR - category ID wrong",
+							"originalRequest": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{PROTOCOL}}://{{HOST}}:{{PORT}}/{{BASEPATH}}/catalog?category=hola;as1231asdflaso",
+									"protocol": "{{PROTOCOL}}",
+									"host": [
+										"{{HOST}}"
+									],
+									"port": "{{PORT}}",
+									"path": [
+										"{{BASEPATH}}",
+										"catalog"
+									],
+									"query": [
+										{
+											"key": "category",
+											"value": "hola;as1231asdflaso"
+										}
+									]
+								}
+							},
+							"status": "Bad Request",
+							"code": 400,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"description": "",
+									"type": "text"
+								}
+							],
+							"cookie": [
+								{
+									"expires": "Invalid Date",
+									"domain": "",
+									"path": ""
+								}
+							],
+							"body": "{\n    \"error\": {\n        \"code\": \"INVALID_CATEGORY_ID\",\n        \"message\": \"category must be a valid ID\",\n        \"details\": [\n            {\n                \"field\": \"category\",\n                \"issue\": \"invalid_uuid\"\n            }\n        ],\n        \"requestId\": \"7c1f0d9e\"\n    }\n}"
+						},
+						{
+							"name": "400 - BR - Category ID doesn't exist",
+							"originalRequest": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{PROTOCOL}}://{{HOST}}:{{PORT}}/{{BASEPATH}}/catalog?category=1;11111200000000020020",
+									"protocol": "{{PROTOCOL}}",
+									"host": [
+										"{{HOST}}"
+									],
+									"port": "{{PORT}}",
+									"path": [
+										"{{BASEPATH}}",
+										"catalog"
+									],
+									"query": [
+										{
+											"key": "category",
+											"value": "1;11111200000000020020"
+										}
+									]
+								}
+							},
+							"status": "Bad Request",
+							"code": 400,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"description": "",
+									"type": "text"
+								}
+							],
+							"cookie": [
+								{
+									"expires": "Invalid Date",
+									"domain": "",
+									"path": ""
+								}
+							],
+							"body": "{\n    \"error\": {\n        \"code\": \"UNKNOWN_CATEGORY\",\n        \"message\": \"The category doesn't exist\",\n        \"details\": [\n            {\n                \"field\": \"category\",\n                \"issue\": \"not_found_or_inactive\"\n            }\n        ],\n        \"requestId\": \"7c1f0d9e\"\n    }\n}"
+						},
+						{
+							"name": "400 - BR - Price Filter wrong",
+							"originalRequest": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{PROTOCOL}}://{{HOST}}:{{PORT}}/{{BASEPATH}}/catalog?minPrice=asda1sda&maxPrice=adsdasda1",
+									"protocol": "{{PROTOCOL}}",
+									"host": [
+										"{{HOST}}"
+									],
+									"port": "{{PORT}}",
+									"path": [
+										"{{BASEPATH}}",
+										"catalog"
+									],
+									"query": [
+										{
+											"key": "minPrice",
+											"value": "asda1sda"
+										},
+										{
+											"key": "maxPrice",
+											"value": "adsdasda1"
+										}
+									]
+								}
+							},
+							"status": "Bad Request",
+							"code": 400,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"description": "",
+									"type": "text"
+								}
+							],
+							"cookie": [
+								{
+									"expires": "Invalid Date",
+									"domain": "",
+									"path": ""
+								}
+							],
+							"body": "{\n    \"error\": {\n        \"code\": \"INVALID_PRICE\",\n        \"message\": \"The min price or max price must be a number greater than 0\",\n        \"details\": [\n            {\n                \"field\": \"minPrice_or_maxPrice\",\n                \"issue\": \"must_be_positive_number\"\n            }\n        ],\n        \"requestId\": \"7c1f0d9e\"\n    }\n}"
+						},
+						{
+							"name": "400 - BR - Min price is greater than Max Price",
+							"originalRequest": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{PROTOCOL}}://{{HOST}}:{{PORT}}/{{BASEPATH}}/catalog?minPrice=1000&maxPrice=10",
+									"protocol": "{{PROTOCOL}}",
+									"host": [
+										"{{HOST}}"
+									],
+									"port": "{{PORT}}",
+									"path": [
+										"{{BASEPATH}}",
+										"catalog"
+									],
+									"query": [
+										{
+											"key": "minPrice",
+											"value": "1000"
+										},
+										{
+											"key": "maxPrice",
+											"value": "10"
+										}
+									]
+								}
+							},
+							"status": "Bad Request",
+							"code": 400,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"description": "",
+									"type": "text"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"error\": {\n        \"code\": \"INVALID_PRICE_RANGE\",\n        \"message\": \"minPrice can't be greater than maxPrice\",\n        \"details\": [\n            {\n                \"field\": \"minPrice\",\n                \"issue\": \"greater_than_maxPrice\"\n            }\n        ],\n        \"requestId\": \"7c1f0d9e\"\n    }\n}"
+						}
+					]
+				},
+				{
+					"name": "Item",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{PROTOCOL}}://{{HOST}}:{{PORT}}/{{BASEPATH}}/catalog/{{productID}}",
+							"protocol": "{{PROTOCOL}}",
+							"host": [
+								"{{HOST}}"
+							],
+							"port": "{{PORT}}",
+							"path": [
+								"{{BASEPATH}}",
+								"catalog",
+								"{{productID}}"
+							]
+						}
+					},
+					"response": [
+						{
+							"name": "200 OK",
+							"originalRequest": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{PROTOCOL}}://{{HOST}}:{{PORT}}/{{BASEPATH}}/catalog/{{productID}}",
+									"protocol": "{{PROTOCOL}}",
+									"host": [
+										"{{HOST}}"
+									],
+									"port": "{{PORT}}",
+									"path": [
+										"{{BASEPATH}}",
+										"catalog",
+										"{{productID}}"
+									]
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"description": "",
+									"type": "text"
+								}
+							],
+							"cookie": [
+								{
+									"expires": "Invalid Date",
+									"domain": "",
+									"path": ""
+								}
+							],
+							"body": "{\n    \"productId\": \"prod_101\",\n    \"name\": \"Teclado Mecánico RGB\",\n    \"brand\": \"Logitech\",\n    \"description\": \"Teclado mecánico con switches rojos, distribución en español e iluminación personalizable.\",\n    \"category\": [\"Electrónica\",\"Gamersssssssssssssssssssssss\"],\n    \"price\": 450.5,\n    \"currency\": \"BOB\",\n    \"status\": \"AVAILABLE\",\n    \"availableQuantity\": 15,\n    \"images\": [\n        \"https://cdn.qatu.com/products/prod_101_1.jpg\",\n        \"https://cdn.qatu.com/products/prod_101_2.jpg\"\n    ],\n    \"seller\": {\n        \"sellerId\": \"sel_550\",\n        \"storeName\": \"TechStore Bolivia\"\n    },\n    \"publishedAt\": \"2026-10-10T14:30:00Z\"\n}"
+						},
+						{
+							"name": "404 Not Found",
+							"originalRequest": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{PROTOCOL}}://{{HOST}}:{{PORT}}/{{BASEPATH}}/catalog/{{productID}}",
+									"protocol": "{{PROTOCOL}}",
+									"host": [
+										"{{HOST}}"
+									],
+									"port": "{{PORT}}",
+									"path": [
+										"{{BASEPATH}}",
+										"catalog",
+										"{{productID}}"
+									]
+								}
+							},
+							"status": "Not Found",
+							"code": 404,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"description": "",
+									"type": "text"
+								}
+							],
+							"cookie": [
+								{
+									"expires": "Invalid Date",
+									"domain": "",
+									"path": ""
+								}
+							],
+							"body": "{\n    \"error\": {\n        \"code\": \"PRODUCT_NOT_FOUND\",\n        \"message\": \"The product ID doesn't exist\",\n        \"details\": [\n            {\n                \"field\": \"id\",\n                \"issue\": \"invalid_uuid\"\n            }\n        ],\n        \"requestId\": \"7c1f0d9e\"\n    }\n}"
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "Categories",
+			"item": [
+				{
+					"name": "List Categories",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{PROTOCOL}}://{{HOST}}:{{PORT}}/{{BASEPATH}}/categories",
+							"protocol": "{{PROTOCOL}}",
+							"host": [
+								"{{HOST}}"
+							],
+							"port": "{{PORT}}",
+							"path": [
+								"{{BASEPATH}}",
+								"categories"
+							]
+						}
+					},
+					"response": [
+						{
+							"name": "200 OK",
+							"originalRequest": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{PROTOCOL}}://{{HOST}}:{{PORT}}/{{BASEPATH}}/categories?page=1&limit=20",
+									"protocol": "{{PROTOCOL}}",
+									"host": [
+										"{{HOST}}"
+									],
+									"port": "{{PORT}}",
+									"path": [
+										"{{BASEPATH}}",
+										"categories"
+									],
+									"query": [
+										{
+											"key": "page",
+											"value": "1"
+										},
+										{
+											"key": "limit",
+											"value": "20"
+										}
+									]
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"description": "",
+									"type": "text"
+								}
+							],
+							"cookie": [
+								{
+									"expires": "Invalid Date",
+									"domain": "",
+									"path": ""
+								}
+							],
+							"body": "{\n    \"data\": [\n        {\n            \"id\": \"bc3e5609-262f-7fe0-2b55-5a656bb3bc2b\",\n            \"name\": \"string\"\n        },\n        {\n            \"id\": \"db35832d-f5db-94d4-668c-6cbc85a9e241\",\n            \"name\": \"string\"\n        }\n    ],\n    \"page\": 544,\n    \"limit\": 3304,\n    \"total\": 9216\n}"
+						},
+						{
+							"name": "400 BR - Page or limit unsupported",
+							"originalRequest": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{PROTOCOL}}://{{HOST}}:{{PORT}}/{{BASEPATH}}/categories?page=-34&limit=0",
+									"protocol": "{{PROTOCOL}}",
+									"host": [
+										"{{HOST}}"
+									],
+									"port": "{{PORT}}",
+									"path": [
+										"{{BASEPATH}}",
+										"categories"
+									],
+									"query": [
+										{
+											"key": "page",
+											"value": "-34"
+										},
+										{
+											"key": "limit",
+											"value": "0"
+										}
+									]
+								}
+							},
+							"status": "Bad Request",
+							"code": 400,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"description": "",
+									"type": "text"
+								}
+							],
+							"cookie": [
+								{
+									"expires": "Invalid Date",
+									"domain": "",
+									"path": ""
+								}
+							],
+							"body": "{\n    \"error\": {\n        \"code\": \"INVALID_PAGINATION\",\n        \"message\": \"page and limit must be positive integer\",\n        \"details\": [\n            {\n                \"field\": \"limit\",\n                \"issue\": \"must_be_positive_integer\"\n            }\n        ],\n        \"requestId\": \"7c1f0d9e\"\n    }\n}"
+						}
+					]
+				}
+			]
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"requests": {},
+				"exec": [
+					""
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"requests": {},
+				"exec": [
+					""
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "PROTOCOL",
+			"value": ""
+		},
+		{
+			"key": "HOST",
+			"value": ""
+		},
+		{
+			"key": "PORT",
+			"value": ""
+		},
+		{
+			"key": "BASEPATH",
+			"value": ""
+		}
+	]
+}
