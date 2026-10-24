@@ -10,4 +10,6 @@ public class User
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public SellerProfile? SellerProfile { get; set; }
+    public ICollection<ProductRating> ProductRatings { get; set; }
+        = new List<ProductRating>();
 }

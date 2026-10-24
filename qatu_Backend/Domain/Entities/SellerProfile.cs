@@ -4,7 +4,9 @@ namespace qatu_Backend.Domain.Entities;
 
 public class SellerProfile
 {
-    public Guid UserId { get; set; }
+    public Guid SellerId { get; set; }
+
+    public required Guid UserId { get; set; }
     public User User { get; set; } = null!;
     public string? Description { get; set; }
     public SellerStatus Status { get; set; } = SellerStatus.Pending;
