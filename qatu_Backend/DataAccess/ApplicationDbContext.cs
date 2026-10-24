@@ -13,6 +13,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<Category> Categories { get; set; }
     public DbSet<Product> Products { get; set; }
     public DbSet<ProductImage> ProductImages { get; set; }
+    public DbSet<ProductRating> ProductRatings { get; set; }
     public DbSet<User> Users { get; set; }
     public DbSet<SellerProfile> SellerProfiles { get; set; }
 
@@ -91,9 +92,6 @@ public class ApplicationDbContext : DbContext
                 .IsRequired()
                 .HasMaxLength(2048);
 
-            entity.Property(e => e.AltText)
-                .HasMaxLength(250);
-
             entity.HasOne(e => e.Product)
                 .WithMany(e => e.Images)
                 .HasForeignKey(e => e.ProductId)
@@ -101,10 +99,37 @@ public class ApplicationDbContext : DbContext
 
             entity.HasIndex(e => new { e.ProductId, e.DisplayOrder })
                 .IsUnique();
+        });
 
-            entity.HasIndex(e => new { e.ProductId, e.IsPrimary })
-                .IsUnique()
-                .HasFilter("\"IsPrimary\" = TRUE");
+        modelBuilder.Entity<ProductRating>(entity =>
+        {
+            entity.ToTable("ProductRatings", table =>
+                table.HasCheckConstraint(
+                    "CK_ProductRatings_Rating",
+                    "\"Rating\" BETWEEN 1 AND 5"));
+
+            entity.HasKey(e => e.ProductRatingId);
+
+            entity.Property(e => e.Rating)
+                .IsRequired();
+
+            entity.Property(e => e.CreatedAt)
+                .IsRequired();
+
+            entity.HasOne(e => e.User)
+                .WithMany(e => e.ProductRatings)
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Product)
+                .WithMany(e => e.Ratings)
+                .HasForeignKey(e => e.ProductId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(e => new { e.UserId, e.ProductId })
+                .IsUnique();
+
+            entity.HasIndex(e => e.ProductId);
         });
 
         modelBuilder.Entity<User>(entity =>
@@ -135,7 +160,7 @@ public class ApplicationDbContext : DbContext
             entity.ToTable("SellerProfiles", t =>
        t.HasCheckConstraint("CK_SellerProfiles_Status",
            "\"Status\" IN ('Pending','Approved','Rejected','Suspended')"));
-            entity.HasKey(e => e.UserId);
+            entity.HasKey(e => e.SellerId);
 
             entity.Property(e => e.UserId)
                 .ValueGeneratedNever();
