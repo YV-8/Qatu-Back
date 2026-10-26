@@ -1,0 +1,248 @@
+using qatu_Backend.Bussiness.Dtos;
+using qatu_Backend.Bussiness.Services;
+using qatu_Backend.Domain.Entities;
+using qatu_Backend.Domain.Enums;
+using qatu_Backend.Domain.Interfaces;
+using qatu_Backend.Domain.Models;
+
+namespace qatu_Backend.UnitTests.Bussiness;
+
+public sealed class ProductServiceTests
+{
+    [Fact]
+    public async Task GetPagedAsync_MapsItemsAndSendsFilterToRepository()
+    {
+        var repository = new FakeProductRepository
+        {
+            PagedResult =
+            (
+                new List<ProductListItem>
+                {
+                    new()
+                    {
+                        ProductId = 10,
+                        Name = "Tejido artesanal",
+                        Description = "Hecho a mano",
+                        Price = 85.50m,
+                        StockQuantity = 7,
+                        MainImageUrl = "https://example.com/product.jpg",
+                        Tags = new List<ProductListCategory>
+                        {
+                            new() { CategoryId = 4, Name = "Artesanías" }
+                        },
+                        AverageRating = 4.126,
+                        RatingCount = 8
+                    }
+                },
+                21
+            )
+        };
+        var service = new ProductService(repository);
+        var request = new ProductListRequestDto
+        {
+            Page = 2,
+            PageSize = 10,
+            CategoryId = 4
+        };
+
+        var result = await service.GetPagedAsync(request);
+
+        Assert.Equal(2, repository.ReceivedPage);
+        Assert.Equal(10, repository.ReceivedPageSize);
+        Assert.Equal(4, repository.ReceivedCategoryId);
+        Assert.Equal(ProductStatus.Published, repository.ReceivedStatus);
+        Assert.Equal(21, result.TotalCount);
+        Assert.Equal(3, result.TotalPages);
+
+        var item = Assert.Single(result.Items);
+        Assert.Equal(10, item.ProductId);
+        Assert.Equal("Hecho a mano", item.Description);
+        Assert.Equal(4.13, item.AverageRating);
+
+        var tag = Assert.Single(item.Tags);
+        Assert.Equal(4, tag.CategoryId);
+        Assert.Equal("Artesanías", tag.Name);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task GetDetailsAsync_WithInvalidId_ReturnsNullWithoutCallingRepository(
+        int productId)
+    {
+        var repository = new FakeProductRepository();
+        var service = new ProductService(repository);
+
+        var result = await service.GetDetailsAsync(productId);
+
+        Assert.Null(result);
+        Assert.Equal(0, repository.GetDetailsCallCount);
+    }
+
+    [Fact]
+    public async Task GetDetailsAsync_WhenProductDoesNotExist_ReturnsNull()
+    {
+        var repository = new FakeProductRepository
+        {
+            ProductDetails = null
+        };
+        var service = new ProductService(repository);
+
+        var result = await service.GetDetailsAsync(99);
+
+        Assert.Null(result);
+        Assert.Equal(1, repository.GetDetailsCallCount);
+    }
+
+    [Fact]
+    public async Task GetDetailsAsync_WhenProductIsNotPublished_ReturnsNull()
+    {
+        var repository = new FakeProductRepository
+        {
+            ProductDetails = CreateProduct(ProductStatus.Draft)
+        };
+        var service = new ProductService(repository);
+
+        var result = await service.GetDetailsAsync(10);
+
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task GetDetailsAsync_WhenPublished_MapsCompleteProductDetails()
+    {
+        var product = CreateProduct(ProductStatus.Published);
+        product.Categories.Add(new Category { CategoryId = 2, Name = "Textiles" });
+        product.Categories.Add(new Category { CategoryId = 1, Name = "Artesanías" });
+        product.Images.Add(new ProductImage
+        {
+            ProductImageId = Guid.NewGuid(),
+            Url = "second.jpg",
+            DisplayOrder = 2
+        });
+        product.Images.Add(new ProductImage
+        {
+            ProductImageId = Guid.NewGuid(),
+            Url = "first.jpg",
+            DisplayOrder = 1
+        });
+        product.Ratings.Add(new ProductRating { Rating = 4 });
+        product.Ratings.Add(new ProductRating { Rating = 5 });
+
+        var repository = new FakeProductRepository
+        {
+            ProductDetails = product
+        };
+        var service = new ProductService(repository);
+
+        var result = await service.GetDetailsAsync(product.ProductId);
+
+        Assert.NotNull(result);
+        Assert.Equal("Vendedora Qatu", result.Seller.DisplayName);
+        Assert.Equal(4.5, result.AverageRating);
+        Assert.Equal(2, result.RatingCount);
+        Assert.Equal("Bolivia", result.AdditionalInfo.GetProperty("origin").GetString());
+        Assert.Equal(new[] { "Artesanías", "Textiles" },
+            result.Categories.Select(category => category.Name));
+        Assert.Equal(new[] { "first.jpg", "second.jpg" },
+            result.Images.Select(image => image.Url));
+    }
+
+    private static Product CreateProduct(ProductStatus status)
+    {
+        var sellerId = Guid.NewGuid();
+
+        return new Product
+        {
+            ProductId = 10,
+            Name = "Producto de prueba",
+            Description = "Descripción de prueba",
+            Price = 50m,
+            StockQuantity = 5,
+            AdditionalInfoJson = "{\"origin\":\"Bolivia\"}",
+            SellerId = sellerId,
+            Seller = new SellerProfile
+            {
+                SellerId = sellerId,
+                UserId = Guid.NewGuid(),
+                User = new User
+                {
+                    ExternalIdentityId = "iam-test-user",
+                    DisplayName = "Vendedora Qatu"
+                }
+            },
+            Status = status,
+            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+        };
+    }
+
+    private sealed class FakeProductRepository : IProductRepository
+    {
+        public (IReadOnlyCollection<ProductListItem> Items, int TotalCount) PagedResult
+            { get; init; } = (Array.Empty<ProductListItem>(), 0);
+
+        public Product? ProductDetails { get; init; }
+        public int? ReceivedPage { get; private set; }
+        public int? ReceivedPageSize { get; private set; }
+        public int? ReceivedCategoryId { get; private set; }
+        public ProductStatus? ReceivedStatus { get; private set; }
+        public int GetDetailsCallCount { get; private set; }
+
+        public Task<(IReadOnlyCollection<ProductListItem> Items, int TotalCount)>
+            GetPagedAsync(
+                int page,
+                int pageSize,
+                int? categoryId,
+                ProductStatus status,
+                CancellationToken cancellationToken = default)
+        {
+            ReceivedPage = page;
+            ReceivedPageSize = pageSize;
+            ReceivedCategoryId = categoryId;
+            ReceivedStatus = status;
+            return Task.FromResult(PagedResult);
+        }
+
+        public Task<Product?> GetDetailsAsync(
+            int productId,
+            CancellationToken cancellationToken = default)
+        {
+            GetDetailsCallCount++;
+            return Task.FromResult(ProductDetails);
+        }
+
+        public Task<Product?> GetByIdAsync(
+            int id,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<bool> ExistsAsync(
+            int id,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<Product> AddAsync(
+            Product entity,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task Update(Product entity) =>
+            throw new NotSupportedException();
+
+        public Task Remove(Product entity) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyCollection<Product>> GetBySellerAsync(
+            Guid sellerId,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<(IReadOnlyCollection<Product> Items, int TotalCount)>
+            GetByCategoryAsync(
+                int categoryId,
+                int page,
+                int pageSize,
+                CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+    }
+}
