@@ -4,7 +4,7 @@ using qatu_Backend.Domain.Entities;
 using qatu_Backend.Domain.Enums;
 using qatu_Backend.Domain.Models;
 
-public interface IProductRepository : IRepository<Product, int>
+public interface IProductRepository
 {
     Task<(IReadOnlyCollection<ProductListItem> Items, int TotalCount)> GetPagedAsync(
         int page,
