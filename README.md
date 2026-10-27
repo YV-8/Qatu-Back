@@ -35,25 +35,62 @@ To preserve dependency inversion and avoid tight coupling:
 Ensure you have the following tools installed on your development machine:
 
 * [.NET SDK](https://dotnet.microsoft.com/download) (version 10.0 or later recommended).
-* Compatible relational database engine (SQL Server, PostgreSQL, etc.).
+* PostgreSQL 17 or Docker with Docker Compose.
 * [Visual Studio 2022](https://visualstudio.microsoft.com/) / [Visual Studio Code](https://code.visualstudio.com/) / [JetBrains Rider](https://www.jetbrains.com/rider/).
 * [Git](https://git-scm.com/).
 
 ## Getting Started & Setup
 
-### 1. Clone the repository
+### Clone the repository
 
 ```bash
 git clone git@gitlab.com:jala-university1/cohort-5/ES.CSSD-245.GA.T2.26.M2/SB/capstone/group-b/qatu_bakend.git
-cd qatu_Backend
+cd qatu_bakend
 ```
 or
 ```bash
 git clone https://gitlab.com/jala-university1/cohort-5/ES.CSSD-245.GA.T2.26.M2/SB/capstone/group-b/qatu_bakend.git
-cd qatu_Backend
+cd qatu_bakend
 ```
 
-### Open the project
+## Database Setup with Entity Framework Core
+
+The repository includes a `docker-compose.yml` file with the PostgreSQL
+development database. From the repository root, start it with:
+
+```bash
+docker compose up -d
+```
+
+The container exposes PostgreSQL using the following development values:
+
+| Setting | Value |
+|---|---|
+| Host | `localhost` |
+| Port | `5432` |
+| Database | `qatu_curitas_db` |
+| Username | `test` |
+| Password | `test123` |
+
+These values match the `DefaultConnection` configured in
+`qatu_Backend/appsettings.Development.json`.
+
+To confirm that the container is running:
+
+```bash
+docker compose ps
+```
+
+If PostgreSQL is installed locally instead, create the database and user with
+the same values or replace `DefaultConnection` with your local configuration.
+
+The EF Core packages are project dependencies and are installed by
+`dotnet restore`; installing the `dotnet-ef` global CLI tool is not required
+for the normal startup flow. When the API starts in the `Development`
+environment, it automatically applies pending migrations and loads the seed
+data. Therefore, no separate `dotnet ef database update` command is needed.
+
+## Open the project
 
 If you have Visual Studio: 
 - Open VS.
@@ -71,7 +108,7 @@ if you have VS Code:
     ```
     - Build and run the API 
     ```bash 
-    dotnet run --project src/qatu_Backend.Api
+    dotnet run --project qatu_Backend
     ```
 
 - Verify that it is working correctly.
