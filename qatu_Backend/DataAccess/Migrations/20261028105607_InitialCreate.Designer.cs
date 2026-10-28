@@ -12,8 +12,8 @@ using qatu_Backend.DataAccess.Repositories;
 namespace qatu_Backend.DataAccess.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261024174222_OnlyProducts")]
-    partial class OnlyProducts
+    [Migration("20261028105607_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
