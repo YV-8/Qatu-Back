@@ -15,14 +15,44 @@ public class ProductRepository
     }
 
     public async Task<(IReadOnlyCollection<ProductListItem> Items, int TotalCount)>
-        GetPagedAsync(
-            int page,
-            int pageSize,
-            int? categoryId,
-            ProductStatus status,
-            CancellationToken cancellationToken = default)
+    GetPagedAsync(
+        int page,
+        int pageSize,
+        int? categoryId,
+        string? searchTerm,
+        ProductStatus status,
+        CancellationToken cancellationToken = default)
     {
-        var query = _context.Products
+        string? tsQuery = null;
+
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+        {
+            var tokens = searchTerm
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Select(t => new string(t.Where(char.IsLetterOrDigit).ToArray()))
+                .Where(t => t.Length > 0)
+                .Select(t => $"{t}:*")
+                .ToList();
+
+            if (tokens.Count == 0)
+            {
+                return (new List<ProductListItem>(), 0);
+            }
+
+            tsQuery = string.Join(" & ", tokens);
+        }
+
+        IQueryable<Product> source = tsQuery is null
+            ? _context.Products
+            : _context.Products.FromSqlInterpolated($"""
+        SELECT *
+        FROM "Products"
+        WHERE to_tsvector('spanish',
+                f_unaccent("Name" || ' ' || coalesce("Description", '')))
+                @@ to_tsquery('spanish', f_unaccent({tsQuery}))
+        """);
+
+        var query = source
             .AsNoTracking()
             .Where(product => product.Status == status);
 
