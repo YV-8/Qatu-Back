@@ -42,7 +42,8 @@ public sealed class ProductServiceTests
         {
             Page = 2,
             PageSize = 10,
-            CategoryId = 4
+            CategoryId = 4,
+            Q = "tejido"
         };
 
         var result = await service.GetPagedAsync(request);
@@ -50,6 +51,7 @@ public sealed class ProductServiceTests
         Assert.Equal(2, repository.ReceivedPage);
         Assert.Equal(10, repository.ReceivedPageSize);
         Assert.Equal(4, repository.ReceivedCategoryId);
+        Assert.Equal("tejido", repository.ReceivedSearchTerm);
         Assert.Equal(ProductStatus.Published, repository.ReceivedStatus);
         Assert.Equal(21, result.TotalCount);
         Assert.Equal(3, result.TotalPages);
@@ -62,6 +64,43 @@ public sealed class ProductServiceTests
         var tag = Assert.Single(item.Tags);
         Assert.Equal(4, tag.CategoryId);
         Assert.Equal("Artesanías", tag.Name);
+    }
+
+    [Fact]
+    public async Task GetPagedAsync_TrimsSearchTermBeforeSendingToRepository()
+    {
+        var repository = new FakeProductRepository();
+        var service = new ProductService(repository);
+
+        await service.GetPagedAsync(new ProductListRequestDto
+        {
+            Page = 1,
+            PageSize = 20,
+            Q = "  quinua  "
+        });
+
+        Assert.Equal("quinua", repository.ReceivedSearchTerm);
+        Assert.Equal(ProductStatus.Published, repository.ReceivedStatus);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task GetPagedAsync_WithBlankQuery_SendsNullSearchTerm(string? q)
+    {
+        var repository = new FakeProductRepository();
+        var service = new ProductService(repository);
+
+        await service.GetPagedAsync(new ProductListRequestDto
+        {
+            Page = 1,
+            PageSize = 20,
+            Q = q
+        });
+
+        Assert.Equal(1, repository.GetPagedCallCount);
+        Assert.Null(repository.ReceivedSearchTerm);
     }
 
     [Theory]
@@ -185,7 +224,9 @@ public sealed class ProductServiceTests
         public int? ReceivedPage { get; private set; }
         public int? ReceivedPageSize { get; private set; }
         public int? ReceivedCategoryId { get; private set; }
+        public string? ReceivedSearchTerm { get; private set; }
         public ProductStatus? ReceivedStatus { get; private set; }
+        public int GetPagedCallCount { get; private set; }
         public int GetDetailsCallCount { get; private set; }
 
         public Task<(IReadOnlyCollection<ProductListItem> Items, int TotalCount)>
@@ -193,12 +234,15 @@ public sealed class ProductServiceTests
                 int page,
                 int pageSize,
                 int? categoryId,
+                string? searchTerm,
                 ProductStatus status,
                 CancellationToken cancellationToken = default)
         {
+            GetPagedCallCount++;
             ReceivedPage = page;
             ReceivedPageSize = pageSize;
             ReceivedCategoryId = categoryId;
+            ReceivedSearchTerm = searchTerm;
             ReceivedStatus = status;
             return Task.FromResult(PagedResult);
         }
