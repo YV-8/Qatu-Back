@@ -46,7 +46,7 @@ public sealed class ProductsController : ControllerBase
         {
             return NotFound(new
             {
-                Message = $"I cannnt find product {productId}."
+                Message = $"I cannnt find productId {productId}."
             });
         }
 
