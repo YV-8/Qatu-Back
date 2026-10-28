@@ -12,4 +12,5 @@ public sealed class ProductListRequestDto
 
     [Range(1, int.MaxValue)]
     public int? CategoryId { get; init; }
+    public string? Q { get; set; }
 }

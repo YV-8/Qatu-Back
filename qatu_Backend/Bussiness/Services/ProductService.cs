@@ -19,10 +19,15 @@ public sealed class ProductService : IProductService
         ProductListRequestDto request,
         CancellationToken cancellationToken = default)
     {
+        var searchTerm = string.IsNullOrWhiteSpace(request.Q)
+            ? null
+            : request.Q.Trim();
+
         var (items, totalCount) = await _productRepository.GetPagedAsync(
             request.Page,
             request.PageSize,
             request.CategoryId,
+            searchTerm,
             ProductStatus.Published,
             cancellationToken);
 

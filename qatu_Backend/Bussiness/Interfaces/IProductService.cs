@@ -11,4 +11,5 @@ public interface IProductService
     Task<ProductDetailsDto?> GetDetailsAsync(
         int productId,
         CancellationToken cancellationToken = default);
+
 }
