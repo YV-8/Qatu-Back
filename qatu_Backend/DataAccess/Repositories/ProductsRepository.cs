@@ -48,8 +48,8 @@ public class ProductRepository
         SELECT *
         FROM "Products"
         WHERE to_tsvector('spanish',
-                f_unaccent("Name" || ' ' || coalesce("Description", '')))
-                @@ to_tsquery('spanish', f_unaccent({tsQuery}))
+                public.f_unaccent("Name" || ' ' || coalesce("Description", '')))
+                @@ to_tsquery('spanish', public.f_unaccent({tsQuery}))
         """);
 
         var query = source
