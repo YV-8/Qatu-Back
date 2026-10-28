@@ -133,12 +133,33 @@ public sealed class ProductServiceTests
         Assert.Equal(1, repository.GetDetailsCallCount);
     }
 
-    [Fact]
-    public async Task GetDetailsAsync_WhenProductIsNotPublished_ReturnsNull()
+    [Theory]
+    [InlineData(ProductStatus.Draft)]
+    [InlineData(ProductStatus.Archived)]
+    public async Task GetDetailsAsync_WhenProductIsNotPublished_ReturnsNull(
+        ProductStatus status)
     {
         var repository = new FakeProductRepository
         {
-            ProductDetails = CreateProduct(ProductStatus.Draft)
+            ProductDetails = CreateProduct(status)
+        };
+        var service = new ProductService(repository);
+
+        var result = await service.GetDetailsAsync(10);
+
+        Assert.Null(result);
+    }
+
+    [Theory]
+    [InlineData(SellerStatus.Suspended)]
+    [InlineData(SellerStatus.Pending)]
+    [InlineData(SellerStatus.Rejected)]
+    public async Task GetDetailsAsync_WhenSellerIsNotApproved_ReturnsNull(
+        SellerStatus sellerStatus)
+    {
+        var repository = new FakeProductRepository
+        {
+            ProductDetails = CreateProduct(ProductStatus.Published, sellerStatus)
         };
         var service = new ProductService(repository);
 
@@ -187,7 +208,9 @@ public sealed class ProductServiceTests
             result.Images.Select(image => image.Url));
     }
 
-    private static Product CreateProduct(ProductStatus status)
+    private static Product CreateProduct(
+        ProductStatus status,
+        SellerStatus sellerStatus = SellerStatus.Approved)
     {
         var sellerId = Guid.NewGuid();
 
@@ -204,6 +227,7 @@ public sealed class ProductServiceTests
             {
                 SellerId = sellerId,
                 UserId = Guid.NewGuid(),
+                Status = sellerStatus,
                 User = new User
                 {
                     ExternalIdentityId = "iam-test-user",

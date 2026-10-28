@@ -54,7 +54,8 @@ public class ProductRepository
 
         var query = source
             .AsNoTracking()
-            .Where(product => product.Status == status);
+            .Where(product => product.Status == status
+                && product.Seller.Status == SellerStatus.Approved);
 
         if (categoryId.HasValue)
         {
@@ -112,7 +113,9 @@ public class ProductRepository
             .Include(product => product.Seller)
                 .ThenInclude(seller => seller.User)
             .FirstOrDefaultAsync(
-                product => product.ProductId == productId,
+                product => product.ProductId == productId
+                    && product.Status == ProductStatus.Published
+                    && product.Seller.Status == SellerStatus.Approved,
                 cancellationToken);
     }
 

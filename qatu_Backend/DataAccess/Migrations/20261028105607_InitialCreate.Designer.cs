@@ -9,11 +9,11 @@ using qatu_Backend.DataAccess.Repositories;
 
 #nullable disable
 
-namespace qatu_Backend.Migrations
+namespace qatu_Backend.DataAccess.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261027213720_InitialSchema")]
-    partial class InitialSchema
+    [Migration("20261028105607_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

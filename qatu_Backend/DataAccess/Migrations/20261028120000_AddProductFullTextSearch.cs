@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace qatu_Backend.Migrations
+namespace qatu_Backend.DataAccess.Migrations
 {
     /// <inheritdoc />
     public partial class AddProductFullTextSearch : Migration

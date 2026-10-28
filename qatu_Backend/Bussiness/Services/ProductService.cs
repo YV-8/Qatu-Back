@@ -70,7 +70,9 @@ public sealed class ProductService : IProductService
             productId,
             cancellationToken);
 
-        if (product is null || product.Status != ProductStatus.Published)
+        if (product is null
+            || product.Status != ProductStatus.Published
+            || product.Seller.Status != SellerStatus.Approved)
         {
             return null;
         }
