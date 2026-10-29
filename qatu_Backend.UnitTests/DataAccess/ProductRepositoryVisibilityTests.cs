@@ -57,7 +57,7 @@ public sealed class ProductRepositoryVisibilityTests
         var repository = new ProductRepository(context);
 
         var (items, total) = await repository.GetPagedAsync(
-            1, 10, null, ProductStatus.Published);
+            1, 10, null, null, ProductStatus.Published);
 
         Assert.Empty(items);
         Assert.Equal(0, total);
@@ -76,7 +76,7 @@ public sealed class ProductRepositoryVisibilityTests
         var repository = new ProductRepository(context);
 
         var (items, total) = await repository.GetPagedAsync(
-            1, 10, null, ProductStatus.Published);
+            1, 10, null, null, ProductStatus.Published);
 
         Assert.Empty(items);
         Assert.Equal(0, total);
@@ -94,7 +94,7 @@ public sealed class ProductRepositoryVisibilityTests
         var repository = new ProductRepository(context);
 
         var (items, total) = await repository.GetPagedAsync(
-            1, 10, null, ProductStatus.Published);
+            1, 10, null, null, ProductStatus.Published);
 
         Assert.Equal(1, total);
         Assert.Equal(id, Assert.Single(items).ProductId);

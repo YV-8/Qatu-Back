@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
+using qatu_Backend.Bussiness.Dtos;
 using qatu_Backend.Bussiness.Interfaces;
 using qatu_Backend.Bussiness.Services;
 using qatu_Backend.DataAccess.Repositories;
@@ -17,11 +19,43 @@ builder.Services.AddOpenApi();
 
 builder.Services.AddScoped<IProductRepository, ProductRepository>();
 builder.Services.AddScoped<IProductService, ProductService>();
-
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseNpgsql(connectionString));
 
+builder.Services.AddCors(options =>
+    options.AddPolicy("Frontend", policy => policy
+        .WithOrigins("http://localhost:5173")
+        .AllowAnyHeader()
+        .AllowAnyMethod()));
+
 var app = builder.Build();
+
+app.UseExceptionHandler(errorApp =>
+{
+    errorApp.Run(async context =>
+    {
+        var exception = context.Features.Get<IExceptionHandlerFeature>()?.Error;
+
+        if (exception is not null)
+        {
+            var logger = context.RequestServices
+                .GetRequiredService<ILoggerFactory>()
+                .CreateLogger("GlobalExceptionHandler");
+
+            logger.LogError(
+                exception,
+                "Unhandled exception on {Method} {Path}",
+                context.Request.Method,
+                context.Request.Path);
+        }
+
+        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+
+        await context.Response.WriteAsJsonAsync(new ApiErrorDto(
+            "INTERNAL_SERVER_ERROR",
+            "Something went wrong. Please try again later."));
+    });
+});
 
 if (app.Environment.IsDevelopment())
 {
@@ -39,6 +73,14 @@ if (app.Environment.IsDevelopment())
         .GetRequiredService<ApplicationDbContext>();
 
     await dbContext.Database.MigrateAsync();
+    await dbContext.Database.ExecuteSqlRawAsync("""
+        CREATE EXTENSION IF NOT EXISTS unaccent;
+        CREATE OR REPLACE FUNCTION public.f_unaccent(text)
+            RETURNS text AS
+        $func$
+        SELECT public.unaccent('public.unaccent', $1)
+        $func$  LANGUAGE sql IMMUTABLE PARALLEL SAFE;
+    """);
     await DatabaseSeeder.SeedAsync(dbContext);
 }
 
@@ -47,5 +89,7 @@ app.UseHttpsRedirection();
 app.UseAuthorization();
 
 app.MapControllers();
+
+app.UseCors("Frontend");
 
 app.Run();

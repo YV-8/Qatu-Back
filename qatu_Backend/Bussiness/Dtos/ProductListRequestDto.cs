@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc;
 
 namespace qatu_Backend.Bussiness.Dtos;
 
@@ -12,4 +13,8 @@ public sealed class ProductListRequestDto
 
     [Range(1, int.MaxValue)]
     public int? CategoryId { get; init; }
+
+    [FromQuery(Name = "q")]
+    public string? Q { get; set; }
 }
+
