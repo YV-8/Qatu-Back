@@ -9,6 +9,69 @@ namespace qatu_Backend.UnitTests.Bussiness;
 
 public sealed class ProductServiceTests
 {
+    [Theory]
+    [InlineData("a", "QUERY_TOO_SHORT")]
+    [InlineData("  a  ", "QUERY_TOO_SHORT")]
+    public async Task GetPagedAsync_WhenSearchTextIsTooShort_Throws(string text, string code)
+    {
+        var repository = new FakeProductRepository();
+        var service = new ProductService(repository);
+
+        var ex = await Assert.ThrowsAsync<ProductFilterException>(() =>
+            service.GetPagedAsync(new ProductListRequestDto { Query = text }));
+
+        Assert.Equal(code, ex.Code);
+        Assert.Equal(0, repository.GetPagedCallCount);
+    }
+
+    [Fact]
+    public async Task GetPagedAsync_WhenSearchTextIsTooLong_Throws()
+    {
+        var service = new ProductService(new FakeProductRepository());
+
+        var ex = await Assert.ThrowsAsync<ProductFilterException>(() =>
+            service.GetPagedAsync(
+                new ProductListRequestDto { Query = new string('a', 101) }));
+
+        Assert.Equal("QUERY_TOO_LONG", ex.Code);
+    }
+
+    [Fact]
+    public async Task GetPagedAsync_WhenCategoryDoesNotExist_Throws()
+    {
+        var repository = new FakeProductRepository { CategoryExists = false };
+        var service = new ProductService(repository);
+
+        var ex = await Assert.ThrowsAsync<ProductFilterException>(() =>
+            service.GetPagedAsync(new ProductListRequestDto { CategoryId = 999 }));
+
+        Assert.Equal("UNKNOWN_CATEGORY", ex.Code);
+        Assert.Equal(0, repository.GetPagedCallCount);
+    }
+
+    [Fact]
+    public async Task GetPagedAsync_WhenSortIsUnknown_Throws()
+    {
+        var service = new ProductService(new FakeProductRepository());
+
+        var ex = await Assert.ThrowsAsync<ProductFilterException>(() =>
+            service.GetPagedAsync(new ProductListRequestDto { Sort = "random" }));
+
+        Assert.Equal("INVALID_SORT", ex.Code);
+    }
+
+    [Fact]
+    public async Task GetPagedAsync_WhenMinPriceGreaterThanMaxPrice_Throws()
+    {
+        var service = new ProductService(new FakeProductRepository());
+
+        var ex = await Assert.ThrowsAsync<ProductFilterException>(() =>
+            service.GetPagedAsync(
+                new ProductListRequestDto { MinPrice = 10, MaxPrice = 5 }));
+
+        Assert.Equal("INVALID_PRICE_RANGE", ex.Code);
+    }
+
     [Fact]
     public async Task GetPagedAsync_MapsItemsAndSendsFilterToRepository()
     {
@@ -43,7 +106,7 @@ public sealed class ProductServiceTests
             Page = 2,
             PageSize = 10,
             CategoryId = 4,
-            Q = "tejido"
+            Query = "tejido"
         };
 
         var result = await service.GetPagedAsync(request);
@@ -76,7 +139,7 @@ public sealed class ProductServiceTests
         {
             Page = 1,
             PageSize = 20,
-            Q = "  quinua  "
+            Query = "  quinua  "
         });
 
         Assert.Equal("quinua", repository.ReceivedSearchTerm);
@@ -96,7 +159,7 @@ public sealed class ProductServiceTests
         {
             Page = 1,
             PageSize = 20,
-            Q = q
+            Query = q
         });
 
         Assert.Equal(1, repository.GetPagedCallCount);
@@ -244,6 +307,7 @@ public sealed class ProductServiceTests
         public (IReadOnlyCollection<ProductListItem> Items, int TotalCount) PagedResult
             { get; init; } = (Array.Empty<ProductListItem>(), 0);
 
+        public bool CategoryExists { get; init; } = true;
         public Product? ProductDetails { get; init; }
         public int? ReceivedPage { get; private set; }
         public int? ReceivedPageSize { get; private set; }
@@ -260,6 +324,10 @@ public sealed class ProductServiceTests
                 int? categoryId,
                 string? searchTerm,
                 ProductStatus status,
+                decimal? minPrice = null,
+                decimal? maxPrice = null,
+                Guid? sellerId = null,
+                ProductSort sort = ProductSort.Newest,
                 CancellationToken cancellationToken = default)
         {
             GetPagedCallCount++;
@@ -270,6 +338,11 @@ public sealed class ProductServiceTests
             ReceivedStatus = status;
             return Task.FromResult(PagedResult);
         }
+
+        public Task<bool> CategoryExistsAsync(
+            int categoryId,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(CategoryExists);
 
         public Task<Product?> GetDetailsAsync(
             int productId,

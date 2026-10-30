@@ -8,40 +8,6 @@ namespace qatu_Backend.UnitTests.Controllers;
 public sealed class ProductsControllerSearchTests
 {
     [Theory]
-    [InlineData("a")]
-    [InlineData("  a  ")]
-    public async Task GetPaged_WhenQueryIsTooShort_ReturnsBadRequestWithCode(string q)
-    {
-        var service = new FakeProductService();
-        var controller = new ProductsController(service);
-
-        var result = await controller.GetPaged(
-            new ProductListRequestDto { Q = q },
-            CancellationToken.None);
-
-        var badRequest = Assert.IsType<BadRequestObjectResult>(result.Result);
-        var error = Assert.IsType<ApiErrorDto>(badRequest.Value);
-        Assert.Equal("QUERY_TOO_SHORT", error.Code);
-        Assert.Equal(0, service.GetPagedCallCount);
-    }
-
-    [Fact]
-    public async Task GetPaged_WhenQueryIsTooLong_ReturnsBadRequestWithCode()
-    {
-        var service = new FakeProductService();
-        var controller = new ProductsController(service);
-
-        var result = await controller.GetPaged(
-            new ProductListRequestDto { Q = new string('a', 101) },
-            CancellationToken.None);
-
-        var badRequest = Assert.IsType<BadRequestObjectResult>(result.Result);
-        var error = Assert.IsType<ApiErrorDto>(badRequest.Value);
-        Assert.Equal("QUERY_TOO_LONG", error.Code);
-        Assert.Equal(0, service.GetPagedCallCount);
-    }
-
-    [Theory]
     [InlineData("qu")]
     [InlineData("café")]
     public async Task GetPaged_WhenQueryLengthIsValid_ReturnsOk(string q)
@@ -50,12 +16,12 @@ public sealed class ProductsControllerSearchTests
         var controller = new ProductsController(service);
 
         var result = await controller.GetPaged(
-            new ProductListRequestDto { Q = q },
+            new ProductListRequestDto { Query = q },
             CancellationToken.None);
 
         Assert.IsType<OkObjectResult>(result.Result);
         Assert.Equal(1, service.GetPagedCallCount);
-        Assert.Equal(q, service.ReceivedRequest?.Q);
+        Assert.Equal(q, service.ReceivedRequest?.Query);
     }
 
     [Fact]
@@ -65,7 +31,7 @@ public sealed class ProductsControllerSearchTests
         var controller = new ProductsController(service);
 
         var result = await controller.GetPaged(
-            new ProductListRequestDto { Q = new string('a', 100) },
+            new ProductListRequestDto { Query = new string('a', 100) },
             CancellationToken.None);
 
         Assert.IsType<OkObjectResult>(result.Result);
@@ -81,7 +47,7 @@ public sealed class ProductsControllerSearchTests
         var controller = new ProductsController(service);
 
         var result = await controller.GetPaged(
-            new ProductListRequestDto { Q = q },
+            new ProductListRequestDto { Query = q },
             CancellationToken.None);
 
         Assert.IsType<OkObjectResult>(result.Result);
@@ -95,7 +61,7 @@ public sealed class ProductsControllerSearchTests
         var controller = new ProductsController(service);
 
         var result = await controller.GetPaged(
-            new ProductListRequestDto { Q = "zzzz" },
+            new ProductListRequestDto { Query = "zzzz" },
             CancellationToken.None);
 
         var ok = Assert.IsType<OkObjectResult>(result.Result);

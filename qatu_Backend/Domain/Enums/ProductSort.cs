@@ -6,5 +6,6 @@ public enum ProductSort
     PriceAsc,
     PriceDesc,
     RatingDesc,
-    NameAsc
+    NameAsc,
+    NameDesc
 }

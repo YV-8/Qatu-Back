@@ -21,6 +21,10 @@ public class ProductRepository
         int? categoryId,
         string? searchTerm,
         ProductStatus status,
+        decimal? minPrice = null,
+        decimal? maxPrice = null,
+        Guid? sellerId = null,
+        ProductSort sort = ProductSort.Newest,
         CancellationToken cancellationToken = default)
     {
         string? tsQuery = null;
@@ -64,10 +68,25 @@ public class ProductRepository
                     category.CategoryId == categoryId.Value));
         }
 
+        if (minPrice.HasValue)
+        {
+            query = query.Where(product => product.Price >= minPrice.Value);
+        }
+
+        if (maxPrice.HasValue)
+        {
+            query = query.Where(product => product.Price <= maxPrice.Value);
+        }
+
+        if (sellerId.HasValue)
+        {
+            query = query.Where(product => product.SellerId == sellerId.Value);
+        }
+
         var totalCount = await query.CountAsync(cancellationToken);
 
         var items = await query
-            .OrderByDescending(product => product.CreatedAt)
+            .ApplySort(sort)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(product => new ProductListItem
@@ -97,6 +116,14 @@ public class ProductRepository
             .ToListAsync(cancellationToken);
 
         return (items, totalCount);
+    }
+
+    public Task<bool> CategoryExistsAsync(
+        int categoryId,
+        CancellationToken cancellationToken = default)
+    {
+        return _context.Categories
+            .AnyAsync(category => category.CategoryId == categoryId, cancellationToken);
     }
 
     public async Task<Product?> GetDetailsAsync(

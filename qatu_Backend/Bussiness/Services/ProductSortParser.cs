@@ -19,6 +19,7 @@ public static class ProductSortParser
             "price_desc" => ProductSort.PriceDesc,
             "rating_desc" => ProductSort.RatingDesc,
             "name_asc" => ProductSort.NameAsc,
+            "name_desc" => ProductSort.NameDesc,
             _ => Unsupported(out parsed)
         };
 
