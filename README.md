@@ -3,14 +3,31 @@
 A modular REST API built on .NET implementing the Layered Architecture (N-Tier Architecture) pattern.
 This design ensures separation of concerns, high maintainability, decoupling from the database, and seamless unit testing.
 
-### Dependency Rules
+## Project structure
+
+```
+qatu_bakend/
+├── qatu_Backend/                  # API project (entry point)
+│   ├── Api/                       # Controllers and startup (Program.cs)
+│   ├── Bussiness/                 # Services, DTOs and business rules
+│   ├── DataAccess/                # DbContext, repositories, migrations, seeding
+│   ├── Domain/                    # Entities, enums and repository interfaces
+│   └── appsettings*.json          # Environment configuration
+├── qatu_Backend.UnitTests/        # xUnit test project
+├── postman/                       # Postman collection for the endpoints
+├── docker-compose.yml             # PostgreSQL 17 for local development
+├── qatu_Backend.slnx              # Solution with both projects
+└── .gitlab-ci.yml                 # Pipeline (build and test stages)
+```
+
+## Dependency Rules
 
 To preserve dependency inversion and avoid tight coupling:
 
-* **Domain:** Has zero dependencies on other projects or external libraries.
-* **DataAccess:** References `Domain` to implement repositories and map entities.
-* **Business:** References `Domain` to access entities and repository interfaces.
-* **Api:** References `Business` (for application services) and `DataAccess` (strictly to register dependency injection bindings in `Program.cs`).
+* **Domain:** has zero dependencies on other projects or external libraries.
+* **DataAccess:** references `Domain` to implement repositories and map entities.
+* **Bussiness:** references `Domain` to access entities and repository interfaces.
+* **Api:** references `Bussiness` (for application services) and `DataAccess` (strictly to register dependency injection bindings in `Program.cs`).
 
 ## Request Lifecycle
 
@@ -21,7 +38,7 @@ To preserve dependency inversion and avoid tight coupling:
 [ Controllers (Api) ]
        │
        ▼ (2) Invokes use case
-[ Services (Business) ] ◄── Business rules, validation, DTO ↔ Entity mapping
+[ Services (Bussiness) ] ◄── Business rules, validation, DTO ↔ Entity mapping
        │
        ▼ (3) Invokes persistence operations
 [ Repositories (DataAccess) ]
@@ -34,10 +51,16 @@ To preserve dependency inversion and avoid tight coupling:
 
 Ensure you have the following tools installed on your development machine:
 
-* [.NET SDK](https://dotnet.microsoft.com/download) (version 10.0 or later recommended).
-* PostgreSQL 17 or Docker with Docker Compose.
+* [.NET SDK](https://dotnet.microsoft.com/download) 10.0 or later.
+* PostgreSQL 17, or Docker with Docker Compose (recommended for local development).
 * [Visual Studio 2022](https://visualstudio.microsoft.com/) / [Visual Studio Code](https://code.visualstudio.com/) / [JetBrains Rider](https://www.jetbrains.com/rider/).
 * [Git](https://git-scm.com/).
+
+To check your .NET installation, run:
+
+```bash
+dotnet --version   # must print 10.x
+```
 
 ## Getting Started & Setup
 
@@ -47,16 +70,18 @@ Ensure you have the following tools installed on your development machine:
 git clone git@gitlab.com:jala-university1/cohort-5/ES.CSSD-245.GA.T2.26.M2/SB/capstone/group-b/qatu_bakend.git
 cd qatu_bakend
 ```
+
 or
+
 ```bash
 git clone https://gitlab.com/jala-university1/cohort-5/ES.CSSD-245.GA.T2.26.M2/SB/capstone/group-b/qatu_bakend.git
 cd qatu_bakend
 ```
 
-## Database Setup with Entity Framework Core
+### Database setup
 
 The repository includes a `docker-compose.yml` file with the PostgreSQL
-development database. From the repository root, start it with:
+development database (`postgres:17-alpine`). From the repository root, start it with:
 
 ```bash
 docker compose up -d
@@ -64,13 +89,13 @@ docker compose up -d
 
 The container exposes PostgreSQL using the following development values:
 
-| Setting | Value |
-|---|---|
-| Host | `localhost` |
-| Port | `5432` |
-| Database | `qatu_curitas_db` |
-| Username | `test` |
-| Password | `test123` |
+| Setting  | Value              |
+|----------|--------------------|
+| Host     | `localhost`        |
+| Port     | `5432`             |
+| Database | `qatu_curitas_db`  |
+| Username | `test`             |
+| Password | `test123`          |
 
 These values match the `DefaultConnection` configured in
 `qatu_Backend/appsettings.Development.json`.
@@ -81,34 +106,68 @@ To confirm that the container is running:
 docker compose ps
 ```
 
-If PostgreSQL is installed locally instead, create the database and user with
-the same values or replace `DefaultConnection` with your local configuration.
+If PostgreSQL is installed locally instead, create the database and user
+with the same values, or replace `DefaultConnection` with your local configuration.
 
-The EF Core packages are project dependencies and are installed by
-`dotnet restore`; installing the `dotnet-ef` global CLI tool is not required
-for the normal startup flow. When the API starts in the `Development`
-environment, it automatically applies pending migrations and loads the seed
-data. Therefore, no separate `dotnet ef database update` command is needed.
+> **Note:** there is no manual database migration step. The EF Core packages are
+> project dependencies installed by `dotnet restore`, so the `dotnet-ef` global
+> tool is not required. When the API starts in the `Development` environment it
+> automatically applies pending migrations, creates the `unaccent` extension used
+> by the product search, and loads the seed data. A separate
+> `dotnet ef database update` command is therefore not needed.
 
-## Open the project
+### Run the API
 
-If you have Visual Studio: 
-- Open VS.
-- select the "open a project or solution" field
-- Select the .slnx file—in this case, named "qatu_Backend".
-- VS will install everything by default; simply run the project using the HTTPS button and verify that it is working normally.
+Restore the dependencies:
 
-if you have VS Code:
-- Open VS. code
-- Select the main project folder.
-- Open the terminal:
-    - Restore dependencies 
-    ```bash
-    dotnet restore
-    ```
-    - Build and run the API 
-    ```bash 
-    dotnet run --project qatu_Backend
-    ```
+```bash
+dotnet restore
+```
 
-- Verify that it is working correctly.
+**Option A — Visual Studio / Rider**
+
+1. Open the solution file `qatu_Backend.slnx`.
+2. Restore happens automatically; set `qatu_Backend` as the startup project and run it with the HTTPS button.
+
+**Option B — VS Code / command line**
+
+```bash
+dotnet run --project qatu_Backend
+```
+
+Once it is running, the API listens on:
+
+| Profile | URL                        |
+|---------|----------------------------|
+| HTTP    | `http://localhost:5217`    |
+| HTTPS   | `https://localhost:7113`   |
+
+### Verify it works
+
+In the `Development` environment the OpenAPI document is generated and Swagger UI
+is available at `https://localhost:7113/swagger`. From there you can call, for
+example, `GET /api/v1/products` and check that it returns a page of products
+loaded from the seed data. The full set of endpoints is also available in the
+Postman collection under `postman/`.
+
+## Configuration
+
+Everything environment-specific lives in the appsettings files:
+
+* `ConnectionStrings:DefaultConnection` — PostgreSQL connection string.
+* `Cors:AllowedOrigins` — origins allowed by the `Frontend` CORS policy.
+  The default value (`http://localhost:5173`, `http://127.0.0.1:5173`) is the
+  Qatu Front End dev server.
+* `Logging` — log levels per namespace.
+
+The HTTP/HTTPS ports and the `ASPNETCORE_ENVIRONMENT` variable are defined per
+profile in `qatu_Backend/Properties/launchSettings.json`.
+
+## Tests
+
+The `qatu_Backend.UnitTests` project contains the unit tests (xUnit with the
+EF Core in-memory provider, so no database is needed to run them):
+
+```bash
+dotnet test
+```
