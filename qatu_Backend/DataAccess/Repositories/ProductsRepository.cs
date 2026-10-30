@@ -68,7 +68,6 @@ public class ProductRepository
 
         var items = await query
             .OrderByDescending(product => product.CreatedAt)
-            .ThenBy(product => product.ProductId)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(product => new ProductListItem

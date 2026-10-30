@@ -14,7 +14,7 @@ namespace qatu_Backend.DataAccess.Migrations
 
             migrationBuilder.Sql("""
                 CREATE OR REPLACE FUNCTION public.f_unaccent(text)
-                  RETURNS text AS
+                    RETURNS text AS
                 $func$
                 SELECT public.unaccent('public.unaccent', $1)
                 $func$  LANGUAGE sql IMMUTABLE PARALLEL SAFE;
