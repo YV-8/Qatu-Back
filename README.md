@@ -1,4 +1,4 @@
-# Qatu_Bakend
+# Qatu_Backend
 
 A modular REST API built on .NET implementing the Layered Architecture (N-Tier Architecture) pattern.
 This design ensures separation of concerns, high maintainability, decoupling from the database, and seamless unit testing.
