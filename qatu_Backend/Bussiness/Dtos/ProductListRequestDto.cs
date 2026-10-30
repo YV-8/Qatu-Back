@@ -21,7 +21,7 @@ public sealed class ProductListRequestDto
 
     public Guid? SellerId { get; init; }
 
-    // newest (default), price_asc, price_desc, rating_desc, name_asc
+    // newest (default), price_asc, price_desc, rating_desc, name_asc, name_desc
     public string? Sort { get; init; }
 
     public string? Query { get; init; }

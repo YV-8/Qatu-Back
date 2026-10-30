@@ -42,7 +42,7 @@ public sealed class ProductService : IProductService
         {
             throw new ProductFilterException(
                 "INVALID_SORT",
-                "Sort must be one of: newest, price_asc, price_desc, rating_desc, name_asc.");
+                "Sort must be one of: newest, price_asc, price_desc, rating_desc, name_asc, name_desc.");
         }
 
         var searchTerm = string.IsNullOrWhiteSpace(request.Query)
