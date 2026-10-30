@@ -49,15 +49,79 @@ public sealed class ProductServiceTests
         Assert.Equal(0, repository.GetPagedCallCount);
     }
 
-    [Fact]
-    public async Task GetPagedAsync_WhenSortIsUnknown_Throws()
+    [Theory]
+    [InlineData("random")]
+    [InlineData("rating_desc")]
+    [InlineData("name_asc")]
+    [InlineData("name_desc")]
+    public async Task GetPagedAsync_WhenSortIsNotInTheContract_Throws(string sort)
     {
-        var service = new ProductService(new FakeProductRepository());
+        var repository = new FakeProductRepository();
+        var service = new ProductService(repository);
 
         var ex = await Assert.ThrowsAsync<ProductFilterException>(() =>
-            service.GetPagedAsync(new ProductListRequestDto { Sort = "random" }));
+            service.GetPagedAsync(new ProductListRequestDto { Sort = sort }));
 
         Assert.Equal("INVALID_SORT", ex.Code);
+        Assert.Equal(0, repository.GetPagedCallCount);
+    }
+
+    [Theory]
+    [InlineData(null, ProductSort.Newest)]
+    [InlineData("", ProductSort.Newest)]
+    [InlineData("newest", ProductSort.Newest)]
+    [InlineData("price_asc", ProductSort.PriceAsc)]
+    [InlineData("price_desc", ProductSort.PriceDesc)]
+    [InlineData("rating", ProductSort.RatingDesc)]
+    [InlineData("PRICE_ASC", ProductSort.PriceAsc)]
+    public async Task GetPagedAsync_SendsTheParsedSortToRepository(
+        string? sort,
+        ProductSort expected)
+    {
+        var repository = new FakeProductRepository();
+        var service = new ProductService(repository);
+
+        await service.GetPagedAsync(new ProductListRequestDto { Sort = sort });
+
+        Assert.Equal(expected, repository.ReceivedSort);
+    }
+
+    [Fact]
+    public async Task GetPagedAsync_WhenNoSortIsGiven_UsesNewestFirst()
+    {
+        var repository = new FakeProductRepository();
+        var service = new ProductService(repository);
+
+        await service.GetPagedAsync(new ProductListRequestDto());
+
+        Assert.Equal(ProductSort.Newest, repository.ReceivedSort);
+    }
+
+    [Fact]
+    public async Task GetPagedAsync_SendsSortTogetherWithTheOtherFilters()
+    {
+        var sellerId = Guid.NewGuid();
+        var repository = new FakeProductRepository();
+        var service = new ProductService(repository);
+
+        await service.GetPagedAsync(new ProductListRequestDto
+        {
+            Sort = "price_desc",
+            Query = "chal",
+            MinPrice = 10,
+            MaxPrice = 100,
+            SellerId = sellerId,
+            Page = 2,
+            PageSize = 5
+        });
+
+        Assert.Equal(ProductSort.PriceDesc, repository.ReceivedSort);
+        Assert.Equal("chal", repository.ReceivedSearchTerm);
+        Assert.Equal(10m, repository.ReceivedMinPrice);
+        Assert.Equal(100m, repository.ReceivedMaxPrice);
+        Assert.Equal(sellerId, repository.ReceivedSellerId);
+        Assert.Equal(2, repository.ReceivedPage);
+        Assert.Equal(5, repository.ReceivedPageSize);
     }
 
     [Fact]
@@ -305,7 +369,7 @@ public sealed class ProductServiceTests
     private sealed class FakeProductRepository : IProductRepository
     {
         public (IReadOnlyCollection<ProductListItem> Items, int TotalCount) PagedResult
-            { get; init; } = (Array.Empty<ProductListItem>(), 0);
+        { get; init; } = (Array.Empty<ProductListItem>(), 0);
 
         public bool CategoryExists { get; init; } = true;
         public Product? ProductDetails { get; init; }
@@ -316,6 +380,10 @@ public sealed class ProductServiceTests
         public ProductStatus? ReceivedStatus { get; private set; }
         public int GetPagedCallCount { get; private set; }
         public int GetDetailsCallCount { get; private set; }
+        public ProductSort? ReceivedSort { get; private set; }
+        public decimal? ReceivedMinPrice { get; private set; }
+        public decimal? ReceivedMaxPrice { get; private set; }
+        public Guid? ReceivedSellerId { get; private set; }
 
         public Task<(IReadOnlyCollection<ProductListItem> Items, int TotalCount)>
             GetPagedAsync(
@@ -336,6 +404,10 @@ public sealed class ProductServiceTests
             ReceivedCategoryId = categoryId;
             ReceivedSearchTerm = searchTerm;
             ReceivedStatus = status;
+            ReceivedMinPrice = minPrice;
+            ReceivedMaxPrice = maxPrice;
+            ReceivedSellerId = sellerId;
+            ReceivedSort = sort;
             return Task.FromResult(PagedResult);
         }
 
