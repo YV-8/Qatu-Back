@@ -14,6 +14,12 @@ public sealed class ProductListRequestDto
     [Range(1, int.MaxValue)]
     public int? CategoryId { get; init; }
 
+    [Range(0, double.MaxValue)]
+    public decimal? MinPrice { get; init; }
+
+    [Range(0, double.MaxValue)]
+    public decimal? MaxPrice { get; init; }
+
     [FromQuery(Name = "q")]
     public string? Q { get; set; }
 }
