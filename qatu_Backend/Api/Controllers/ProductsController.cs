@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using qatu_Backend.Bussiness.Dtos;
 using qatu_Backend.Bussiness.Interfaces;
+using qatu_Backend.Bussiness.Services;
 
 namespace qatu_Backend.Api.Controllers;
 
@@ -24,30 +25,18 @@ public sealed class ProductsController : ControllerBase
     [FromQuery] ProductListRequestDto request,
     CancellationToken cancellationToken)
     {
-        if (!string.IsNullOrWhiteSpace(request.Q))
+        try
         {
-            var length = request.Q.Trim().Length;
+            var result = await _productService.GetPagedAsync(
+                request,
+                cancellationToken);
 
-            if (length < 2)
-            {
-                return BadRequest(new ApiErrorDto(
-                    "QUERY_TOO_SHORT",
-                    "Query must have at least 2 characters."));
-            }
-
-            if (length > 100)
-            {
-                return BadRequest(new ApiErrorDto(
-                    "QUERY_TOO_LONG",
-                    "Query must have at most 100 characters."));
-            }
+            return Ok(result);
         }
-
-        var result = await _productService.GetPagedAsync(
-            request,
-            cancellationToken);
-
-        return Ok(result);
+        catch (ProductFilterException ex)
+        {
+            return BadRequest(new ApiErrorDto(ex.Code, ex.Message));
+        }
     }
 
     [HttpGet("{productId:int}")]
