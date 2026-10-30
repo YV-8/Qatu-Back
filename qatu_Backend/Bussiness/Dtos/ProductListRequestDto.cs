@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc;
 
 namespace qatu_Backend.Bussiness.Dtos;
 
@@ -21,9 +22,9 @@ public sealed class ProductListRequestDto
 
     public Guid? SellerId { get; init; }
 
-    // newest (default), price_asc, price_desc, rating_desc, name_asc, name_desc
+    // newest (default), price_asc, price_desc, rating
     public string? Sort { get; init; }
 
+    [FromQuery(Name = "q")]
     public string? Query { get; init; }
 }
-
