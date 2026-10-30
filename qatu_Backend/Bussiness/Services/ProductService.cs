@@ -19,9 +19,49 @@ public sealed class ProductService : IProductService
         ProductListRequestDto request,
         CancellationToken cancellationToken = default)
     {
-        var searchTerm = string.IsNullOrWhiteSpace(request.Q)
+        if (request.MinPrice.HasValue
+            && request.MaxPrice.HasValue
+            && request.MinPrice > request.MaxPrice)
+        {
+            throw new ProductFilterException(
+                "INVALID_PRICE_RANGE",
+                "minPrice must be less than or equal to maxPrice.");
+        }
+
+        if (request.CategoryId.HasValue
+            && !await _productRepository.CategoryExistsAsync(
+                request.CategoryId.Value,
+                cancellationToken))
+        {
+            throw new ProductFilterException(
+                "UNKNOWN_CATEGORY",
+                "The specified category does not exist.");
+        }
+
+        if (!ProductSortParser.TryParse(request.Sort, out var sort))
+        {
+            throw new ProductFilterException(
+                "INVALID_SORT",
+                "Sort must be one of: newest, price_asc, price_desc, rating_desc, name_asc.");
+        }
+
+        var searchTerm = string.IsNullOrWhiteSpace(request.Query)
             ? null
-            : request.Q.Trim();
+            : request.Query.Trim();
+
+        if (searchTerm is { Length: < 2 })
+        {
+            throw new ProductFilterException(
+                "QUERY_TOO_SHORT",
+                "Query must have at least 2 characters.");
+        }
+
+        if (searchTerm is { Length: > 100 })
+        {
+            throw new ProductFilterException(
+                "QUERY_TOO_LONG",
+                "Query must have at most 100 characters.");
+        }
 
         var (items, totalCount) = await _productRepository.GetPagedAsync(
             request.Page,
@@ -29,6 +69,10 @@ public sealed class ProductService : IProductService
             request.CategoryId,
             searchTerm,
             ProductStatus.Published,
+            request.MinPrice,
+            request.MaxPrice,
+            request.SellerId,
+            sort,
             cancellationToken);
 
         return new PagedResultDto<ProductListItemDto>

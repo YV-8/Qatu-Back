@@ -12,6 +12,14 @@ public interface IProductRepository : IRepository<Product, int>
         int? categoryId,
         string? searchTerm,
         ProductStatus status,
+        decimal? minPrice = null,
+        decimal? maxPrice = null,
+        Guid? sellerId = null,
+        ProductSort sort = ProductSort.Newest,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> CategoryExistsAsync(
+        int categoryId,
         CancellationToken cancellationToken = default);
 
     Task<Product?> GetDetailsAsync(
