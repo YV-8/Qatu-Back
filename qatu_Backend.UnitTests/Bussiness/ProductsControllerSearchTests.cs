@@ -117,7 +117,6 @@ public sealed class ProductsControllerSearchTests
     [Fact]
     public async Task GetPaged_WhenSomethingUnexpectedFails_DoesNotHideTheError()
     {
-        // Unexpected errors are not filter errors: they must reach the global
         // exception handler (generic 500) instead of becoming a 400.
         var service = new FakeProductService
         {

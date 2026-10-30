@@ -1,40 +1,118 @@
-using qatu_Backend.Bussiness.Services;
+using Microsoft.EntityFrameworkCore;
+using qatu_Backend.DataAccess.Repositories;
+using qatu_Backend.Domain.Entities;
 using qatu_Backend.Domain.Enums;
 
-namespace qatu_Backend.UnitTests.Bussiness;
+namespace qatu_Backend.UnitTests.DataAccess;
 
-public sealed class ProductSortParserTests
+public sealed class ProductRepositoryVisibilityTests
 {
-    [Theory]
-    [InlineData(null, ProductSort.Newest)]
-    [InlineData("", ProductSort.Newest)]
-    [InlineData("   ", ProductSort.Newest)]
-    [InlineData("newest", ProductSort.Newest)]
-    [InlineData("price_asc", ProductSort.PriceAsc)]
-    [InlineData("price_desc", ProductSort.PriceDesc)]
-    [InlineData("rating", ProductSort.RatingDesc)]
-    [InlineData("PRICE_ASC", ProductSort.PriceAsc)]
-    [InlineData("  price_desc  ", ProductSort.PriceDesc)]
-    public void TryParse_AcceptsTheContractValues(string? value, ProductSort expected)
+    private static ApplicationDbContext CreateContext()
     {
-        var parsed = ProductSortParser.TryParse(value, out var sort);
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        return new ApplicationDbContext(options);
+    }
 
-        Assert.True(parsed);
-        Assert.Equal(expected, sort);
+    private static int AddProduct(
+        ApplicationDbContext context,
+        ProductStatus status,
+        SellerStatus sellerStatus,
+        int id)
+    {
+        var user = new User
+        {
+            UserId = Guid.NewGuid(),
+            ExternalIdentityId = $"iam-{id}",
+            DisplayName = $"Vendedor {id}"
+        };
+        var seller = new SellerProfile
+        {
+            SellerId = Guid.NewGuid(),
+            UserId = user.UserId,
+            User = user,
+            Status = sellerStatus
+        };
+        context.Products.Add(new Product
+        {
+            ProductId = id,
+            Name = $"Producto {id}",
+            SellerId = seller.SellerId,
+            Seller = seller,
+            Status = status
+        });
+        context.SaveChanges();
+        return id;
     }
 
     [Theory]
-    [InlineData("banana")]
-    [InlineData("price")]
-    [InlineData("price-asc")]
-    [InlineData("rating_desc")]
-    [InlineData("name_asc")]
-    [InlineData("name_desc")]
-    [InlineData("newest;drop table")]
-    public void TryParse_RejectsEverythingOutsideTheContract(string value)
+    [InlineData(ProductStatus.Draft)]
+    [InlineData(ProductStatus.Archived)]
+    public async Task NonPublishedProducts_AreHiddenFromListAndDetails(
+        ProductStatus status)
     {
-        var parsed = ProductSortParser.TryParse(value, out _);
+        using var context = CreateContext();
+        var id = AddProduct(context, status, SellerStatus.Approved, 1);
+        var repository = new ProductRepository(context);
 
-        Assert.False(parsed);
+        var (items, total) = await repository.GetPagedAsync(
+            1, 10, null, null, ProductStatus.Published);
+
+        Assert.Empty(items);
+        Assert.Equal(0, total);
+        Assert.Null(await repository.GetDetailsAsync(id));
+    }
+
+    [Theory]
+    [InlineData(SellerStatus.Suspended)]
+    [InlineData(SellerStatus.Pending)]
+    [InlineData(SellerStatus.Rejected)]
+    public async Task ProductsOfNonActiveSellers_AreHiddenFromListAndDetails(
+        SellerStatus sellerStatus)
+    {
+        using var context = CreateContext();
+        var id = AddProduct(context, ProductStatus.Published, sellerStatus, 1);
+        var repository = new ProductRepository(context);
+
+        var (items, total) = await repository.GetPagedAsync(
+            1, 10, null, null, ProductStatus.Published);
+
+        Assert.Empty(items);
+        Assert.Equal(0, total);
+        Assert.Null(await repository.GetDetailsAsync(id));
+    }
+
+    [Fact]
+    public async Task PublishedProductOfApprovedSeller_IsVisible()
+    {
+        using var context = CreateContext();
+        var id = AddProduct(
+            context, ProductStatus.Published, SellerStatus.Approved, 1);
+        AddProduct(context, ProductStatus.Draft, SellerStatus.Approved, 2);
+        AddProduct(context, ProductStatus.Published, SellerStatus.Suspended, 3);
+        var repository = new ProductRepository(context);
+
+        var (items, total) = await repository.GetPagedAsync(
+            1, 10, null, null, ProductStatus.Published);
+
+        Assert.Equal(1, total);
+        Assert.Equal(id, Assert.Single(items).ProductId);
+        Assert.NotNull(await repository.GetDetailsAsync(id));
+    }
+
+    [Fact]
+    public async Task Owner_StillSeesAllTheirProducts()
+    {
+        using var context = CreateContext();
+        AddProduct(context, ProductStatus.Draft, SellerStatus.Suspended, 1);
+        AddProduct(context, ProductStatus.Archived, SellerStatus.Suspended, 2);
+        var sellerId = context.Products.First().SellerId;
+        var repository = new ProductRepository(context);
+
+        var products = await repository.GetBySellerAsync(sellerId);
+
+        Assert.Single(products);
+        Assert.Equal(ProductStatus.Draft, products.First().Status);
     }
 }
