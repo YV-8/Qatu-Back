@@ -3,6 +3,7 @@ using qatu_Backend.Api.Controllers;
 using qatu_Backend.Bussiness.Dtos;
 using qatu_Backend.Bussiness.Interfaces;
 using qatu_Backend.Bussiness.Services;
+using qatu_Backend.Domain.Enums;
 
 namespace qatu_Backend.UnitTests.Controllers;
 
@@ -165,5 +166,94 @@ public sealed class ProductsControllerSearchTests
             int productId,
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
+
+        public ProductStatusResponseDto? CreateResult { get; set; } = new(1, "published");
+        public IncompleteProductException? CreateException { get; set; }
+        public IReadOnlyCollection<SellerProductListItemDto> SellerProducts { get; set; } =
+            Array.Empty<SellerProductListItemDto>();
+        public ProductStatus? ReceivedSellerStatus { get; private set; }
+        public int GetSellerProductsCallCount { get; private set; }
+
+        public Task<ProductStatusResponseDto> CreateAsync(
+            PublishProductRequestDto request,
+            CancellationToken cancellationToken = default)
+        {
+            if (CreateException is not null)
+                throw CreateException;
+
+            return Task.FromResult(CreateResult!);
+        }
+
+        public Task<IReadOnlyCollection<SellerProductListItemDto>> GetSellerProductsAsync(
+            ProductStatus? status,
+            CancellationToken cancellationToken = default)
+        {
+            GetSellerProductsCallCount++;
+            ReceivedSellerStatus = status;
+            return Task.FromResult(SellerProducts);
+        }
+    }
+
+    [Theory]
+    [InlineData("published")]
+    [InlineData("draft")]
+    public async Task SellerCreate_WhenServiceCreatesProduct_Returns201WithStatus(string status)
+    {
+        var service = new FakeProductService
+        {
+            CreateResult = new ProductStatusResponseDto(10, status)
+        };
+        var controller = new SellerProductsController(service);
+
+        var result = await controller.CreateProduct(new PublishProductRequestDto { Name = "Producto" });
+
+        var created = Assert.IsType<ObjectResult>(result.Result);
+        Assert.Equal(201, created.StatusCode);
+        Assert.Equal(status, Assert.IsType<ProductStatusResponseDto>(created.Value).Status);
+    }
+
+    [Fact]
+    public async Task SellerCreate_WhenDraftMinimumIsInvalid_Returns422WithDetails()
+    {
+        var service = new FakeProductService
+        {
+            CreateException = new IncompleteProductException(new[]
+            {
+                new ValidationErrorDetailDto("name", "Name is required.")
+            })
+        };
+        var controller = new SellerProductsController(service);
+
+        var result = await controller.CreateProduct(new PublishProductRequestDto());
+
+        var unprocessable = Assert.IsType<UnprocessableEntityObjectResult>(result.Result);
+        var error = Assert.IsType<ApiErrorDto>(unprocessable.Value);
+        Assert.Equal("INCOMPLETE_PRODUCT", error.Code);
+        Assert.Contains(error.Details!, detail => detail.Field == "name");
+    }
+
+    [Fact]
+    public async Task ListMine_WithValidStatusPassesParsedStatusToService()
+    {
+        var service = new FakeProductService();
+        var controller = new SellerProductsController(service);
+
+        var result = await controller.ListMine("draft", CancellationToken.None);
+
+        Assert.IsType<OkObjectResult>(result.Result);
+        Assert.Equal(ProductStatus.Draft, service.ReceivedSellerStatus);
+        Assert.Equal(1, service.GetSellerProductsCallCount);
+    }
+
+    [Fact]
+    public async Task ListMine_WithInvalidStatusReturns422WithoutCallingService()
+    {
+        var service = new FakeProductService();
+        var controller = new SellerProductsController(service);
+
+        var result = await controller.ListMine("unknown", CancellationToken.None);
+
+        Assert.IsType<UnprocessableEntityObjectResult>(result.Result);
+        Assert.Equal(0, service.GetSellerProductsCallCount);
     }
 }

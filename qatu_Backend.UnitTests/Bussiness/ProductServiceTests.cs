@@ -1,4 +1,5 @@
 using qatu_Backend.Bussiness.Dtos;
+using qatu_Backend.Bussiness.Interfaces;
 using qatu_Backend.Bussiness.Services;
 using qatu_Backend.Domain.Entities;
 using qatu_Backend.Domain.Enums;
@@ -15,7 +16,7 @@ public sealed class ProductServiceTests
     public async Task GetPagedAsync_WhenSearchTextIsTooShort_Throws(string text, string code)
     {
         var repository = new FakeProductRepository();
-        var service = new ProductService(repository);
+        var service = CreateService(repository);
 
         var ex = await Assert.ThrowsAsync<ProductFilterException>(() =>
             service.GetPagedAsync(new ProductListRequestDto { Query = text }));
@@ -27,7 +28,7 @@ public sealed class ProductServiceTests
     [Fact]
     public async Task GetPagedAsync_WhenSearchTextIsTooLong_Throws()
     {
-        var service = new ProductService(new FakeProductRepository());
+        var service = CreateService();
 
         var ex = await Assert.ThrowsAsync<ProductFilterException>(() =>
             service.GetPagedAsync(
@@ -40,7 +41,7 @@ public sealed class ProductServiceTests
     public async Task GetPagedAsync_WhenCategoryDoesNotExist_Throws()
     {
         var repository = new FakeProductRepository { CategoryExists = false };
-        var service = new ProductService(repository);
+        var service = CreateService(repository);
 
         var ex = await Assert.ThrowsAsync<ProductFilterException>(() =>
             service.GetPagedAsync(new ProductListRequestDto { CategoryId = 999 }));
@@ -57,7 +58,7 @@ public sealed class ProductServiceTests
     public async Task GetPagedAsync_WhenSortIsNotInTheContract_Throws(string sort)
     {
         var repository = new FakeProductRepository();
-        var service = new ProductService(repository);
+        var service = CreateService(repository);
 
         var ex = await Assert.ThrowsAsync<ProductFilterException>(() =>
             service.GetPagedAsync(new ProductListRequestDto { Sort = sort }));
@@ -79,7 +80,7 @@ public sealed class ProductServiceTests
         ProductSort expected)
     {
         var repository = new FakeProductRepository();
-        var service = new ProductService(repository);
+        var service = CreateService(repository);
 
         await service.GetPagedAsync(new ProductListRequestDto { Sort = sort });
 
@@ -90,7 +91,7 @@ public sealed class ProductServiceTests
     public async Task GetPagedAsync_WhenNoSortIsGiven_UsesNewestFirst()
     {
         var repository = new FakeProductRepository();
-        var service = new ProductService(repository);
+        var service = CreateService(repository);
 
         await service.GetPagedAsync(new ProductListRequestDto());
 
@@ -102,7 +103,7 @@ public sealed class ProductServiceTests
     {
         var sellerId = Guid.NewGuid();
         var repository = new FakeProductRepository();
-        var service = new ProductService(repository);
+        var service = CreateService(repository);
 
         await service.GetPagedAsync(new ProductListRequestDto
         {
@@ -127,7 +128,7 @@ public sealed class ProductServiceTests
     [Fact]
     public async Task GetPagedAsync_WhenMinPriceGreaterThanMaxPrice_Throws()
     {
-        var service = new ProductService(new FakeProductRepository());
+        var service = CreateService();
 
         var ex = await Assert.ThrowsAsync<ProductFilterException>(() =>
             service.GetPagedAsync(
@@ -164,7 +165,7 @@ public sealed class ProductServiceTests
                 21
             )
         };
-        var service = new ProductService(repository);
+        var service = CreateService(repository);
         var request = new ProductListRequestDto
         {
             Page = 2,
@@ -197,7 +198,7 @@ public sealed class ProductServiceTests
     public async Task GetPagedAsync_TrimsSearchTermBeforeSendingToRepository()
     {
         var repository = new FakeProductRepository();
-        var service = new ProductService(repository);
+        var service = CreateService(repository);
 
         await service.GetPagedAsync(new ProductListRequestDto
         {
@@ -217,7 +218,7 @@ public sealed class ProductServiceTests
     public async Task GetPagedAsync_WithBlankQuery_SendsNullSearchTerm(string? q)
     {
         var repository = new FakeProductRepository();
-        var service = new ProductService(repository);
+        var service = CreateService(repository);
 
         await service.GetPagedAsync(new ProductListRequestDto
         {
@@ -237,7 +238,7 @@ public sealed class ProductServiceTests
         int productId)
     {
         var repository = new FakeProductRepository();
-        var service = new ProductService(repository);
+        var service = CreateService(repository);
 
         var result = await service.GetDetailsAsync(productId);
 
@@ -252,7 +253,7 @@ public sealed class ProductServiceTests
         {
             ProductDetails = null
         };
-        var service = new ProductService(repository);
+        var service = CreateService(repository);
 
         var result = await service.GetDetailsAsync(99);
 
@@ -270,7 +271,7 @@ public sealed class ProductServiceTests
         {
             ProductDetails = CreateProduct(status)
         };
-        var service = new ProductService(repository);
+        var service = CreateService(repository);
 
         var result = await service.GetDetailsAsync(10);
 
@@ -288,7 +289,7 @@ public sealed class ProductServiceTests
         {
             ProductDetails = CreateProduct(ProductStatus.Published, sellerStatus)
         };
-        var service = new ProductService(repository);
+        var service = CreateService(repository);
 
         var result = await service.GetDetailsAsync(10);
 
@@ -320,7 +321,7 @@ public sealed class ProductServiceTests
         {
             ProductDetails = product
         };
-        var service = new ProductService(repository);
+        var service = CreateService(repository);
 
         var result = await service.GetDetailsAsync(product.ProductId);
 
@@ -333,6 +334,16 @@ public sealed class ProductServiceTests
             result.Categories.Select(category => category.Name));
         Assert.Equal(new[] { "first.jpg", "second.jpg" },
             result.Images.Select(image => image.Url));
+    }
+
+    private static ProductService CreateService(FakeProductRepository repository) =>
+        new(repository, new FakeCurrentSellerProvider(repository.DefaultApprovedSeller!.SellerId));
+
+    private static ProductService CreateService() => CreateService(new FakeProductRepository());
+
+    private sealed class FakeCurrentSellerProvider(Guid sellerId) : ICurrentSellerProvider
+    {
+        public Guid GetSellerId() => sellerId;
     }
 
     private static Product CreateProduct(
@@ -445,10 +456,15 @@ public sealed class ProductServiceTests
         public Task Remove(Product entity) =>
             throw new NotSupportedException();
 
+        public IReadOnlyCollection<Product> SellerProducts { get; set; } = Array.Empty<Product>();
+
         public Task<IReadOnlyCollection<Product>> GetBySellerAsync(
             Guid sellerId,
+            ProductStatus? status = null,
             CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+            Task.FromResult<IReadOnlyCollection<Product>>(SellerProducts
+                .Where(product => !status.HasValue || product.Status == status.Value)
+                .ToList());
 
         public Task<(IReadOnlyCollection<Product> Items, int TotalCount)>
             GetByCategoryAsync(
@@ -457,5 +473,141 @@ public sealed class ProductServiceTests
                 int pageSize,
                 CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
+
+        public Product? ProductForSeller { get; set; }
+        public int SaveChangesCallCount { get; private set; }
+
+        public Task<Product?> GetByIdDetailsSellerAsync(
+            int id,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(ProductForSeller);
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken = default)
+        {
+            SaveChangesCallCount++;
+            return Task.CompletedTask;
+        }
+
+        public SellerProfile? DefaultApprovedSeller { get; set; } = new SellerProfile
+        {
+            SellerId = Guid.NewGuid(),
+            UserId = Guid.NewGuid(),
+            Status = SellerStatus.Approved,
+            User = new User { UserId = Guid.NewGuid(), DisplayName = "Vendedor Test", ExternalIdentityId = "ext_1" }
+        };
+
+        public Task<IReadOnlyCollection<Category>> GetOrCreateCategoriesAsync(
+            IReadOnlyCollection<int>? categoryIds,
+            IReadOnlyCollection<string>? categoryNames,
+            CancellationToken cancellationToken = default)
+        {
+            var list = new List<Category>();
+            if (categoryIds is not null)
+            {
+                foreach (var id in categoryIds)
+                {
+                    list.Add(new Category { CategoryId = id, Name = $"Cat_{id}" });
+                }
+            }
+            if (categoryNames is not null)
+            {
+                int nextId = 100;
+                foreach (var name in categoryNames)
+                {
+                    list.Add(new Category { CategoryId = nextId++, Name = name });
+                }
+            }
+            return Task.FromResult<IReadOnlyCollection<Category>>(list);
+        }
+
+        public Task<SellerProfile?> GetDefaultApprovedSellerAsync(
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(DefaultApprovedSeller);
+
+        public Task<SellerProfile?> GetApprovedSellerAsync(
+            Guid sellerId,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(DefaultApprovedSeller?.SellerId == sellerId
+                ? DefaultApprovedSeller
+                : null);
+
+        public Task<Product> CreateProductAsync(
+            Product product,
+            CancellationToken cancellationToken = default)
+        {
+            product.ProductId = 123;
+            ProductForSeller = product;
+            return Task.FromResult(product);
+        }
+    }
+
+    [Fact]
+    public async Task CreateAsync_WhenComplete_PublishesAndSavesCategories()
+    {
+        var repository = new FakeProductRepository();
+        var service = CreateService(repository);
+        var request = new PublishProductRequestDto
+        {
+            Name = "Poncho Andino",
+            Description = "Tejido de alpaca",
+            Price = 250m,
+            StockQuantity = 15,
+            CategoryIds = new[] { 2, 3 },
+            Images = new[] { "https://example.com/poncho.jpg" }
+        };
+
+        var result = await service.CreateAsync(request);
+
+        Assert.Equal("published", result.Status);
+        Assert.Equal(1, repository.SaveChangesCallCount);
+        Assert.NotNull(repository.ProductForSeller);
+        Assert.Equal(ProductStatus.Published, repository.ProductForSeller.Status);
+        Assert.Equal(new[] { 2, 3 }, repository.ProductForSeller.Categories.Select(category => category.CategoryId));
+    }
+
+    [Fact]
+    public async Task CreateAsync_WhenPublishFieldsAreMissing_CreatesDraft()
+    {
+        var repository = new FakeProductRepository();
+        var service = CreateService(repository);
+
+        var result = await service.CreateAsync(new PublishProductRequestDto
+        {
+            Name = "Tazón orgánico",
+            StockQuantity = 10
+        });
+
+        Assert.Equal("draft", result.Status);
+        Assert.Equal(ProductStatus.Draft, repository.ProductForSeller!.Status);
+        Assert.Equal(1, repository.SaveChangesCallCount);
+    }
+
+    [Fact]
+    public async Task CreateAsync_WhenDraftMinimumIsInvalid_DoesNotSaveProduct()
+    {
+        var repository = new FakeProductRepository();
+        var service = CreateService(repository);
+
+        var exception = await Assert.ThrowsAsync<IncompleteProductException>(() =>
+            service.CreateAsync(new PublishProductRequestDto { Name = " " }));
+
+        Assert.Contains(exception.Details, detail => detail.Field == "name");
+        Assert.Null(repository.ProductForSeller);
+        Assert.Equal(0, repository.SaveChangesCallCount);
+    }
+
+    [Fact]
+    public async Task GetSellerProductsAsync_MapsCategories()
+    {
+        var product = CreateProduct(ProductStatus.Draft);
+        product.Categories.Add(new Category { CategoryId = 2, Name = "Textiles" });
+        product.Categories.Add(new Category { CategoryId = 1, Name = "Artesanías" });
+        var repository = new FakeProductRepository { SellerProducts = new[] { product } };
+        var service = CreateService(repository);
+
+        var result = await service.GetSellerProductsAsync(ProductStatus.Draft);
+
+        var item = Assert.Single(result);
+        Assert.Equal(new[] { "Artesanías", "Textiles" }, item.Categories.Select(category => category.Name));
     }
 }
