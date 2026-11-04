@@ -163,6 +163,23 @@ Everything environment-specific lives in the appsettings files:
 The HTTP/HTTPS ports and the `ASPNETCORE_ENVIRONMENT` variable are defined per
 profile in `qatu_Backend/Properties/launchSettings.json`.
 
+### Seller workspace access
+
+`GET /api/v1/seller/dashboard` validates the Supabase access token (HS256) and
+then resolves the caller from the database, never from a client-supplied role.
+
+| Setting | Purpose |
+|---|---|
+| `Auth:Issuer` | Expected `iss` of the Supabase token. |
+| `Auth:Audience` | Expected `aud` (Supabase uses `authenticated`). |
+| `Auth:JwtSecret` | Project JWT secret. `appsettings.Development.json` ships a throwaway value; other environments must provide the real one through environment configuration. |
+
+The token's `sub` claim is matched against `Users.ExternalIdentityId` and the
+dashboard is only served for an `Approved` `SellerProfile`: otherwise `403`
+(`SELLER_WORKSPACE_NOT_FOUND` / `SELLER_NOT_APPROVED`), with `401` for a missing
+or invalid token. BE-US-04 and BE-US-08 own token validation and role policies,
+so that configuration is expected to move out of `Program.cs`.
+
 ## Tests
 
 The `qatu_Backend.UnitTests` project contains the unit tests (xUnit with the

@@ -156,6 +156,73 @@ public class ProductRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<SellerDashboardSnapshot?> GetDashboardByUserAsync(
+        string externalIdentityId,
+        int lowStockThreshold,
+        CancellationToken cancellationToken = default)
+    {
+        var workspace = await _context.SellerProfiles
+            .AsNoTracking()
+            .Where(seller => seller.User.ExternalIdentityId == externalIdentityId)
+            .Select(seller => new
+            {
+                seller.SellerId,
+                StoreName = seller.User.DisplayName,
+                seller.Status
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (workspace is null)
+        {
+            return null;
+        }
+
+        var products = _context.Products
+            .AsNoTracking()
+            .Where(product => product.SellerId == workspace.SellerId);
+
+        var counts = await products
+            .GroupBy(product => product.Status)
+            .Select(group => new { Status = group.Key, Count = group.Count() })
+            .ToListAsync(cancellationToken);
+
+        var lowStock = await products
+            .Where(product => product.StockQuantity > 0
+                && product.StockQuantity <= lowStockThreshold)
+            .OrderBy(product => product.StockQuantity)
+            .ThenBy(product => product.Name)
+            .Select(product => new SellerStockItem
+            {
+                ProductId = product.ProductId,
+                Name = product.Name,
+                StockQuantity = product.StockQuantity
+            })
+            .ToListAsync(cancellationToken);
+
+        var outOfStock = await products
+            .Where(product => product.StockQuantity == 0)
+            .OrderBy(product => product.Name)
+            .Select(product => new SellerStockItem
+            {
+                ProductId = product.ProductId,
+                Name = product.Name,
+                StockQuantity = product.StockQuantity
+            })
+            .ToListAsync(cancellationToken);
+
+        return new SellerDashboardSnapshot
+        {
+            SellerId = workspace.SellerId,
+            StoreName = workspace.StoreName,
+            SellerStatus = workspace.Status,
+            CountsByStatus = counts.ToDictionary(
+                count => count.Status,
+                count => count.Count),
+            LowStock = lowStock,
+            OutOfStock = outOfStock
+        };
+    }
+
     public async Task<(IReadOnlyCollection<Product> Items, int TotalCount)>
         GetByCategoryAsync(
             int categoryId,
