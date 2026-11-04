@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics;
+using System.Text.Json.Serialization;
+using qatu_Backend.Api.Security;
 using Microsoft.EntityFrameworkCore;
 using qatu_Backend.Bussiness.Dtos;
 using qatu_Backend.Bussiness.Interfaces;
@@ -10,10 +12,14 @@ using qatu_Backend.Domain.Interfaces;
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 
+builder.Services.AddSingleton<ICurrentSellerProvider, SeededSellerProvider>();
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add(
         new Microsoft.AspNetCore.Mvc.ProducesAttribute("application/json"));
+}).AddJsonOptions(options =>
+{
+    options.JsonSerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
 });
 builder.Services.AddOpenApi();
 
