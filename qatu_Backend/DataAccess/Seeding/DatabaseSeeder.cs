@@ -10,7 +10,7 @@ public static class DatabaseSeeder
     private static readonly Guid SellerUserId =
         Guid.Parse("10000000-0000-0000-0000-000000000001");
 
-    private static readonly Guid SellerProfileId =
+    internal static readonly Guid SellerProfileId =
         Guid.Parse("20000000-0000-0000-0000-000000000001");
 
     private static readonly Guid BuyerOneId =
