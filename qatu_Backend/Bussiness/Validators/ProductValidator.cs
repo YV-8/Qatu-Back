@@ -1,0 +1,103 @@
+using qatu_Backend.Bussiness.Dtos;
+using qatu_Backend.Bussiness.Services;
+using qatu_Backend.Domain.Entities;
+using qatu_Backend.Domain.Enums;
+
+namespace qatu_Backend.Bussiness.Validators;
+
+public static class ProductValidator
+{
+    private const int MinNameLength = 2;
+    private const int MaxImages = 5;
+
+    /// Mínimo para guardar un borrador: identificable en el panel y sin valores absurdos.
+    public static void ValidateForDraft(Product product)
+    {
+        var errors = new List<ValidationErrorDetailDto>();
+
+        CheckName(product, errors);
+        CheckMaxImages(product, errors);
+        CheckStock(product, errors);
+
+        if (product.Price < 0)
+        {
+            errors.Add(new("price", "Price cannot be negative."));
+        }
+
+        ThrowIfAny(errors);
+    }
+
+    /// Todo lo necesario para que un comprador lo vea.
+    public static void ValidateForPublish(Product product)
+    {
+        var errors = new List<ValidationErrorDetailDto>();
+
+        if (product.Images is null || product.Images.Count == 0)
+        {
+            errors.Add(new("images", "At least one product image is required."));
+        }
+        else
+        {
+            CheckMaxImages(product, errors);
+        }
+
+        CheckName(product, errors);
+        CheckStock(product, errors);
+
+        if (product.Price <= 0)
+        {
+            errors.Add(new("price", "Price must be greater than zero."));
+        }
+
+        if (product.Categories is null || product.Categories.Count == 0)
+        {
+            errors.Add(new("categories", "At least one category is required."));
+        }
+
+        if (string.IsNullOrWhiteSpace(product.Description))
+        {
+            errors.Add(new("description", "Product description is required."));
+        }
+
+        if (product.Seller is not null && product.Seller.Status != SellerStatus.Approved)
+        {
+            errors.Add(new("seller", "Seller must be active and approved to publish products."));
+        }
+
+        ThrowIfAny(errors);
+    }
+
+    // ── reglas compartidas ──
+
+    private static void CheckName(Product product, List<ValidationErrorDetailDto> errors)
+    {
+        if (string.IsNullOrWhiteSpace(product.Name) || product.Name.Trim().Length < MinNameLength)
+        {
+            errors.Add(new("name", $"Product name is required and must have at least {MinNameLength} characters."));
+        }
+    }
+
+    private static void CheckMaxImages(Product product, List<ValidationErrorDetailDto> errors)
+    {
+        if (product.Images is { Count: > MaxImages })
+        {
+            errors.Add(new("images", $"A maximum of {MaxImages} product images are allowed."));
+        }
+    }
+
+    private static void CheckStock(Product product, List<ValidationErrorDetailDto> errors)
+    {
+        if (product.StockQuantity < 0)
+        {
+            errors.Add(new("stockQuantity", "Stock quantity cannot be negative."));
+        }
+    }
+
+    private static void ThrowIfAny(List<ValidationErrorDetailDto> errors)
+    {
+        if (errors.Count > 0)
+        {
+            throw new IncompleteProductException(errors);
+        }
+    }
+}

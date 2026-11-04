@@ -1,18 +1,22 @@
 using System.Text.Json;
 using qatu_Backend.Bussiness.Dtos;
 using qatu_Backend.Bussiness.Interfaces;
+using qatu_Backend.Domain.Entities;
 using qatu_Backend.Domain.Enums;
 using qatu_Backend.Domain.Interfaces;
+using qatu_Backend.Bussiness.Validators;
 
 namespace qatu_Backend.Bussiness.Services;
 
 public sealed class ProductService : IProductService
 {
     private readonly IProductRepository _productRepository;
+    private readonly ICurrentSellerProvider _currentSeller;
 
-    public ProductService(IProductRepository productRepository)
+    public ProductService(IProductRepository productRepository, ICurrentSellerProvider currentSeller)
     {
         _productRepository = productRepository;
+        _currentSeller = currentSeller;
     }
 
     public async Task<PagedResultDto<ProductListItemDto>> GetPagedAsync(
@@ -159,13 +163,130 @@ public sealed class ProductService : IProductService
             AverageRating = Math.Round(averageRating, 2),
             RatingCount = ratingCount,
             CreatedAt = product.CreatedAt,
-            UpdatedAt = product.UpdatedAt
+            UpdatedAt = product.UpdatedAt ?? product.CreatedAt
         };
     }
 
-    private static JsonElement ParseAdditionalInfo(string json)
+    public async Task<IReadOnlyCollection<SellerProductListItemDto>> GetSellerProductsAsync(
+        ProductStatus? status, CancellationToken cancellationToken = default)
     {
-        using var document = JsonDocument.Parse(json);
+        var seller = await ResolveSellerAsync(cancellationToken);
+        var products = await _productRepository.GetBySellerAsync(seller.SellerId, status, cancellationToken);
+
+        return products.Select(product => new SellerProductListItemDto
+        {
+            ProductId = product.ProductId,
+            Name = product.Name,
+            Price = product.Price,
+            StockQuantity = product.StockQuantity,
+            Status = ProductLifecycle.ToApiName(product.Status),
+            MainImageUrl = product.Images.OrderBy(i => i.DisplayOrder).Select(i => i.Url).FirstOrDefault(),
+            Categories = product.Categories
+                .OrderBy(category => category.Name)
+                .Select(category => new CategoryDto
+                {
+                    CategoryId = category.CategoryId,
+                    Name = category.Name
+                })
+                .ToList(),
+            CreatedAt = product.CreatedAt,
+            UpdatedAt = product.UpdatedAt ?? product.CreatedAt
+        }).ToList();
+    }
+
+    public async Task<ProductStatusResponseDto> CreateAsync(
+        PublishProductRequestDto request, CancellationToken cancellationToken = default)
+    {
+        var seller = await ResolveSellerAsync(cancellationToken);
+
+        var product = new Product
+        {
+            Name = string.Empty,
+            Status = ProductStatus.Draft,              // todo producto nace en borrador
+            CreatedAt = DateTime.UtcNow,
+            SellerId = seller.SellerId,
+            Seller = seller,
+            AdditionalInfoJson = "{}",
+            Ratings = new List<ProductRating>(),
+            Categories = new List<Category>(),
+            Images = new List<ProductImage>()
+        };
+
+        await ApplyChangesAsync(product, request, cancellationToken);
+
+        try
+        {
+            ProductValidator.ValidateForPublish(product);
+            product.Status = ProductStatus.Published;
+        }
+        catch (IncompleteProductException)
+        {
+            ProductValidator.ValidateForDraft(product);
+            product.Status = ProductStatus.Draft;
+        }
+
+        await _productRepository.CreateProductAsync(product, cancellationToken);
+        await _productRepository.SaveChangesAsync(cancellationToken);
+
+        return new ProductStatusResponseDto(product.ProductId, ProductLifecycle.ToApiName(product.Status));
+    }
+
+    private async Task<SellerProfile> ResolveSellerAsync(CancellationToken cancellationToken)
+    {
+        var seller = await _productRepository.GetApprovedSellerAsync(
+            _currentSeller.GetSellerId(),
+            cancellationToken);
+
+        return seller ?? throw new SellerUnavailableException();
+    }
+
+    private async Task ApplyChangesAsync(
+    Product product, PublishProductRequestDto request, CancellationToken ct)
+    {
+        if (!string.IsNullOrWhiteSpace(request.Name))
+            product.Name = request.Name.Trim();
+
+        if (request.Description is not null)
+            product.Description = request.Description.Trim();
+
+        if (request.Price.HasValue)
+            product.Price = request.Price.Value;
+
+        if (request.StockQuantity.HasValue)
+            product.StockQuantity = request.StockQuantity.Value;
+
+        if (request.CategoryIds is { Count: > 0 })
+        {
+            var categories = await _productRepository.GetOrCreateCategoriesAsync(
+                request.CategoryIds,
+                categoryNames: null,
+                ct);
+
+            product.Categories.Clear();
+            foreach (var category in categories)
+                product.Categories.Add(category);
+        }
+
+        if (request.Images is not null)
+        {
+            product.Images.Clear();
+            var order = 1;
+            foreach (var url in request.Images.Where(u => !string.IsNullOrWhiteSpace(u)))
+            {
+                product.Images.Add(new ProductImage
+                {
+                    ProductImageId = Guid.NewGuid(),
+                    Url = url.Trim(),
+                    DisplayOrder = order++
+                });
+            }
+        }
+    }
+
+    private static JsonElement ParseAdditionalInfo(string? json)
+    {
+        using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(json) ? "{}" : json);
         return document.RootElement.Clone();
     }
+
 }
