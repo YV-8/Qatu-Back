@@ -201,6 +201,35 @@ public sealed class SellerDashboardServiceTests
 
         public Task<IReadOnlyCollection<Product>> GetBySellerAsync(
             Guid sellerId,
+            ProductStatus? status = null,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<SellerProfile?> GetApprovedSellerAsync(
+            Guid sellerId,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<Product?> GetByIdDetailsSellerAsync(
+            int id,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyCollection<Category>> GetOrCreateCategoriesAsync(
+            IReadOnlyCollection<int>? categoryIds,
+            IReadOnlyCollection<string>? categoryNames,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<SellerProfile?> GetDefaultApprovedSellerAsync(
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<Product> CreateProductAsync(
+            Product product,
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 

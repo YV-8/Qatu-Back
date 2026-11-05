@@ -10,7 +10,7 @@ public static class DatabaseSeeder
     private static readonly Guid SellerUserId =
         Guid.Parse("10000000-0000-0000-0000-000000000001");
 
-    private static readonly Guid SellerProfileId =
+    internal static readonly Guid SellerProfileId =
         Guid.Parse("20000000-0000-0000-0000-000000000001");
 
     private static readonly Guid BuyerOneId =
@@ -177,8 +177,6 @@ public static class DatabaseSeeder
                 Description = "Café boliviano tostado de altura, presentación de 500 g.",
                 Price = 58.50m,
                 StockQuantity = 35,
-                AdditionalInfoJson =
-                    """{"origin":"Yungas, La Paz","weightGrams":500,"roast":"Medio"}""",
                 SellerId = SellerProfileId,
                 Status = ProductStatus.Published,
                 Categories = [categories["Alimentos"]],
@@ -201,8 +199,6 @@ public static class DatabaseSeeder
                 Description = "Chal tejido por artesanos bolivianos con fibra de alpaca.",
                 Price = 185.00m,
                 StockQuantity = 12,
-                AdditionalInfoJson =
-                    """{"material":"Fibra de alpaca","color":"Natural","origin":"Oruro"}""",
                 SellerId = SellerProfileId,
                 Status = ProductStatus.Published,
                 Categories =
@@ -225,8 +221,6 @@ public static class DatabaseSeeder
                 Description = "Quinua real del altiplano sur, presentación de 1 kg.",
                 Price = 32.90m,
                 StockQuantity = 50,
-                AdditionalInfoJson =
-                    """{"origin":"Uyuni, Potosí","weightGrams":1000,"organic":true}""",
                 SellerId = SellerProfileId,
                 Status = ProductStatus.Published,
                 Categories = [categories["Alimentos"]],
@@ -245,8 +239,6 @@ public static class DatabaseSeeder
                 Description = "Pieza de cerámica pintada a mano con motivos andinos.",
                 Price = 74.00m,
                 StockQuantity = 18,
-                AdditionalInfoJson =
-                    """{"material":"Cerámica","handmade":true,"origin":"Chuquisaca"}""",
                 SellerId = SellerProfileId,
                 Status = ProductStatus.Published,
                 Categories = [categories["Artesanías"]],
@@ -265,8 +257,6 @@ public static class DatabaseSeeder
                 Description = "Textil tradicional boliviano de colores vivos.",
                 Price = 145.00m,
                 StockQuantity = 9,
-                AdditionalInfoJson =
-                    """{"material":"Lana y algodón","dimensions":{"widthCm":90,"lengthCm":120}}""",
                 SellerId = SellerProfileId,
                 Status = ProductStatus.Published,
                 Categories =
@@ -289,8 +279,6 @@ public static class DatabaseSeeder
                 Description = "Instrumento de cuerda tradicional andino, tallado a mano de una sola pieza.",
                 Price = 450.00m,
                 StockQuantity = 5,
-                AdditionalInfoJson =
-                    """{"material":"Madera Naranjillo","origin":"Cochabamba","handmade":true}""",
                 SellerId = SellerProfileId,
                 Status = ProductStatus.Published,
                 Categories =
@@ -313,8 +301,6 @@ public static class DatabaseSeeder
                 Description = "Funda protectora para computadora portátil, forrada en aguayo tradicional.",
                 Price = 120.00m,
                 StockQuantity = 20,
-                AdditionalInfoJson =
-                    """{"size":"15 inches","material":"Neopreno y Aguayo","handmade":false}""",
                 SellerId = SellerProfileId,
                 Status = ProductStatus.Published,
                 Categories =
@@ -337,8 +323,6 @@ public static class DatabaseSeeder
                 Description = "Reloj inteligente con monitor de ritmo cardíaco y oxígeno, carátulas con arte andino personalizables.",
                 Price = 280.00m,
                 StockQuantity = 15,
-                AdditionalInfoJson =
-                    """{"battery":"250mAh","screen":"1.4 AMOLED","bluetooth":"5.1"}""",
                 SellerId = SellerProfileId,
                 Status = ProductStatus.Published,
                 Categories = [categories["Tecnología"]],
@@ -357,8 +341,6 @@ public static class DatabaseSeeder
                 Description = "Auriculares Bluetooth 5.3 con cancelación de ruido pasiva y excelente calidad de bajos.",
                 Price = 165.00m,
                 StockQuantity = 25,
-                AdditionalInfoJson =
-                    """{"type":"In-ear","batteryLifeHours":6,"caseBatteryHours":24}""",
                 SellerId = SellerProfileId,
                 Status = ProductStatus.Published,
                 Categories = [categories["Tecnología"]],
@@ -377,8 +359,6 @@ public static class DatabaseSeeder
                 Description = "Sal de roca natural extraída del sur de Bolivia, ideal para parrilladas.",
                 Price = 25.00m,
                 StockQuantity = 40,
-                AdditionalInfoJson =
-                    """{"origin":"Entre Ríos, Tarija","weightGrams":500,"type":"Sal de roca"}""",
                 SellerId = SellerProfileId,
                 Status = ProductStatus.Published,
                 Categories = [categories["Alimentos"]],
@@ -397,8 +377,6 @@ public static class DatabaseSeeder
                 Description = "Poncho de alta calidad tejido a mano, originario de la cultura Yampara.",
                 Price = 350.00m,
                 StockQuantity = 4,
-                AdditionalInfoJson =
-                    """{"material":"Lana de oveja","handmade":true,"origin":"Chuquisaca"}""",
                 SellerId = SellerProfileId,
                 Status = ProductStatus.Published,
                 Categories =
@@ -421,8 +399,6 @@ public static class DatabaseSeeder
                 Description = "Teclado mecánico switches red, con diseño y paleta de colores inspirada en la bandera Wiphala.",
                 Price = 410.00m,
                 StockQuantity = 10,
-                AdditionalInfoJson =
-                    """{"layout":"Español","switches":"Red","lighting":"RGB Personalizable"}""",
                 SellerId = SellerProfileId,
                 Status = ProductStatus.Published,
                 Categories = [categories["Tecnología"]],
@@ -441,8 +417,6 @@ public static class DatabaseSeeder
                 Description = "Miel 100% pura y orgánica, extraída artesanalmente del Chaco chuquisaqueño.",
                 Price = 45.00m,
                 StockQuantity = 30,
-                AdditionalInfoJson =
-                    """{"origin":"Monteagudo","weightGrams":600,"organic":true}""",
                 SellerId = SellerProfileId,
                 Status = ProductStatus.Published,
                 Categories = [categories["Alimentos"]],
@@ -461,8 +435,6 @@ public static class DatabaseSeeder
                 Description = "Instrumento de viento andino (Siku), afinado en Mi menor.",
                 Price = 85.00m,
                 StockQuantity = 12,
-                AdditionalInfoJson =
-                    """{"material":"Bambú","rows":2,"tubes":"7 y 6","tuning":"Mi menor"}""",
                 SellerId = SellerProfileId,
                 Status = ProductStatus.Published,
                 Categories =

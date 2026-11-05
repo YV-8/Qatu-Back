@@ -29,14 +29,6 @@ public static class ProductQueryExtensions
             .ThenByDescending(product => product.Ratings.Count)
             .ThenBy(product => product.ProductId),
 
-        ProductSort.NameAsc => query
-            .OrderBy(product => product.Name)
-            .ThenBy(product => product.ProductId),
-
-        ProductSort.NameDesc => query
-            .OrderByDescending(product => product.Name)
-            .ThenBy(product => product.ProductId),
-
         _ => query
             .OrderByDescending(product => product.CreatedAt)
             .ThenBy(product => product.ProductId)

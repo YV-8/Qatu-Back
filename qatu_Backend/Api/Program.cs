@@ -1,6 +1,8 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics;
+using System.Text.Json.Serialization;
+using qatu_Backend.Api.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
@@ -15,10 +17,14 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 const string SupabaseBearerScheme = "SupabaseJwt";
 
+builder.Services.AddSingleton<ICurrentSellerProvider, SeededSellerProvider>();
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add(
         new Microsoft.AspNetCore.Mvc.ProducesAttribute("application/json"));
+}).AddJsonOptions(options =>
+{
+    options.JsonSerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
 });
 builder.Services.AddOpenApi(options =>
 {

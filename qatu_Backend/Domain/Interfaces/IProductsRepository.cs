@@ -28,6 +28,7 @@ public interface IProductRepository : IRepository<Product, int>
 
     Task<IReadOnlyCollection<Product>> GetBySellerAsync(
         Guid sellerId,
+        ProductStatus? status = null,
         CancellationToken cancellationToken = default);
 
     Task<SellerDashboardSnapshot?> GetDashboardByUserAsync(
@@ -39,5 +40,27 @@ public interface IProductRepository : IRepository<Product, int>
         int categoryId,
         int page,
         int pageSize,
+        CancellationToken cancellationToken = default);
+    
+    Task<SellerProfile?> GetApprovedSellerAsync(
+    Guid sellerId,
+    CancellationToken cancellationToken = default);
+    Task<Product?> GetByIdDetailsSellerAsync(
+        int id, 
+        CancellationToken cancellationToken = default);
+
+    Task SaveChangesAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyCollection<Category>> GetOrCreateCategoriesAsync(
+        IReadOnlyCollection<int>? categoryIds,
+        IReadOnlyCollection<string>? categoryNames,
+        CancellationToken cancellationToken = default);
+
+    Task<SellerProfile?> GetDefaultApprovedSellerAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<Product> CreateProductAsync(
+        Product product,
         CancellationToken cancellationToken = default);
 }
