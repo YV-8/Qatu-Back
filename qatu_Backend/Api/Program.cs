@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 using qatu_Backend.Bussiness.Dtos;
 using qatu_Backend.Bussiness.Interfaces;
 using qatu_Backend.Bussiness.Services;
@@ -12,13 +13,60 @@ using qatu_Backend.Domain.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+const string SupabaseBearerScheme = "SupabaseJwt";
 
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add(
         new Microsoft.AspNetCore.Mvc.ProducesAttribute("application/json"));
 });
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer((document, _, _) =>
+    {
+        document.Components ??= new OpenApiComponents();
+        document.Components.SecuritySchemes ??=
+            new Dictionary<string, IOpenApiSecurityScheme>();
+        document.Components.SecuritySchemes[SupabaseBearerScheme] =
+            new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                In = ParameterLocation.Header,
+                Description = "Supabase access token (HS256 JWT)."
+            };
+
+        if (document.Paths is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        foreach (var path in document.Paths)
+        {
+            if (!path.Key.StartsWith("/api/v1/seller", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            foreach (var operation in path.Value.Operations?.Values
+                ?? Enumerable.Empty<OpenApiOperation>())
+            {
+                operation.Security =
+                [
+                    new OpenApiSecurityRequirement
+                    {
+                        [
+                            new OpenApiSecuritySchemeReference(
+                                SupabaseBearerScheme, document)
+                        ] = new List<string>()
+                    }
+                ];
+            }
+        }
+
+        return Task.CompletedTask;
+    });
+});
 
 var authConfiguration = builder.Configuration.GetSection("Auth");
 var jwtSecret = authConfiguration["JwtSecret"];
