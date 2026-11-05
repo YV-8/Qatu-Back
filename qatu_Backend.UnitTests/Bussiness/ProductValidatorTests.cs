@@ -83,9 +83,101 @@ public sealed class ProductValidatorTests
             StockQuantity = 1,
             Seller = new SellerProfile { UserId = Guid.NewGuid(), Status = SellerStatus.Approved },
             Categories = new List<Category> { new() { CategoryId = 1, Name = "Category" } },
-            Images = new List<ProductImage> { new() { Url = "https://example.com/image.jpg" } }
+            Images = new List<ProductImage> { new() { Url = "https://example.com/image.jpg", DisplayOrder = 1 } }
         };
 
         ProductValidator.ValidateForPublish(product);
+    }
+
+    [Theory]
+    [InlineData(0.99)]
+    [InlineData(2000.01)]
+    public void ValidateForPublish_WhenPriceIsOutOfRange_ThrowsWithPriceField(decimal price)
+    {
+        var product = new Product
+        {
+            Name = "Published product",
+            Description = "Product description",
+            Price = price,
+            StockQuantity = 1,
+            Seller = new SellerProfile { UserId = Guid.NewGuid(), Status = SellerStatus.Approved },
+            Categories = new List<Category> { new() { CategoryId = 1, Name = "Category" } },
+            Images = new List<ProductImage> { new() { Url = "https://example.com/image.jpg", DisplayOrder = 1 } }
+        };
+
+        var exception = Assert.Throws<IncompleteProductException>(
+            () => ProductValidator.ValidateForPublish(product));
+
+        Assert.Contains(exception.Details, detail => detail.Field == "price");
+    }
+
+    [Fact]
+    public void ValidateForPublish_WhenMoreThanThreeCategories_ThrowsWithCategoriesField()
+    {
+        var product = new Product
+        {
+            Name = "Published product",
+            Description = "Product description",
+            Price = 100,
+            StockQuantity = 1,
+            Seller = new SellerProfile { UserId = Guid.NewGuid(), Status = SellerStatus.Approved },
+            Categories = new List<Category>
+            {
+                new() { CategoryId = 1, Name = "Cat 1" },
+                new() { CategoryId = 2, Name = "Cat 2" },
+                new() { CategoryId = 3, Name = "Cat 3" },
+                new() { CategoryId = 4, Name = "Cat 4" }
+            },
+            Images = new List<ProductImage> { new() { Url = "https://example.com/image.jpg", DisplayOrder = 1 } }
+        };
+
+        var exception = Assert.Throws<IncompleteProductException>(
+            () => ProductValidator.ValidateForPublish(product));
+
+        Assert.Contains(exception.Details, detail => detail.Field == "categories");
+    }
+
+    [Fact]
+    public void ValidateForPublish_WhenImageDisplayOrdersAreDuplicated_ThrowsWithImagesField()
+    {
+        var product = new Product
+        {
+            Name = "Published product",
+            Description = "Product description",
+            Price = 100,
+            StockQuantity = 1,
+            Seller = new SellerProfile { UserId = Guid.NewGuid(), Status = SellerStatus.Approved },
+            Categories = new List<Category> { new() { CategoryId = 1, Name = "Cat 1" } },
+            Images = new List<ProductImage>
+            {
+                new() { Url = "https://example.com/image1.jpg", DisplayOrder = 1 },
+                new() { Url = "https://example.com/image2.jpg", DisplayOrder = 1 }
+            }
+        };
+
+        var exception = Assert.Throws<IncompleteProductException>(
+            () => ProductValidator.ValidateForPublish(product));
+
+        Assert.Contains(exception.Details, detail => detail.Field == "images");
+    }
+
+    [Fact]
+    public void ValidateForPublish_WhenDescriptionExceeds1000Characters_ThrowsWithDescriptionField()
+    {
+        var product = new Product
+        {
+            Name = "Published product",
+            Description = new string('a', 1001),
+            Price = 100,
+            StockQuantity = 1,
+            Seller = new SellerProfile { UserId = Guid.NewGuid(), Status = SellerStatus.Approved },
+            Categories = new List<Category> { new() { CategoryId = 1, Name = "Cat 1" } },
+            Images = new List<ProductImage> { new() { Url = "https://example.com/image.jpg", DisplayOrder = 1 } }
+        };
+
+        var exception = Assert.Throws<IncompleteProductException>(
+            () => ProductValidator.ValidateForPublish(product));
+
+        Assert.Contains(exception.Details, detail => detail.Field == "description");
     }
 }

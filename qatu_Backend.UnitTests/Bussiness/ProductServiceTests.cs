@@ -329,7 +329,6 @@ public sealed class ProductServiceTests
         Assert.Equal("Vendedora Qatu", result.Seller.DisplayName);
         Assert.Equal(4.5, result.AverageRating);
         Assert.Equal(2, result.RatingCount);
-        Assert.Equal("Bolivia", result.AdditionalInfo.GetProperty("origin").GetString());
         Assert.Equal(new[] { "Artesanías", "Textiles" },
             result.Categories.Select(category => category.Name));
         Assert.Equal(new[] { "first.jpg", "second.jpg" },
@@ -359,7 +358,6 @@ public sealed class ProductServiceTests
             Description = "Descripción de prueba",
             Price = 50m,
             StockQuantity = 5,
-            AdditionalInfoJson = "{\"origin\":\"Bolivia\"}",
             SellerId = sellerId,
             Seller = new SellerProfile
             {
@@ -542,7 +540,7 @@ public sealed class ProductServiceTests
     }
 
     [Fact]
-    public async Task CreateAsync_WhenComplete_PublishesAndSavesCategories()
+    public async Task CreateAsync_WhenComplete_PublishesAndSavesCategoriesAndImageOrder()
     {
         var repository = new FakeProductRepository();
         var service = CreateService(repository);
@@ -553,7 +551,11 @@ public sealed class ProductServiceTests
             Price = 250m,
             StockQuantity = 15,
             CategoryIds = new[] { 2, 3 },
-            Images = new[] { "https://example.com/poncho.jpg" }
+            Images = new[]
+            {
+                new ProductImageInputDto { Url = "https://example.com/poncho-2.jpg", DisplayOrder = 2 },
+                new ProductImageInputDto { Url = "https://example.com/poncho-1.jpg", DisplayOrder = 1 }
+            }
         };
 
         var result = await service.CreateAsync(request);
@@ -563,6 +565,9 @@ public sealed class ProductServiceTests
         Assert.NotNull(repository.ProductForSeller);
         Assert.Equal(ProductStatus.Published, repository.ProductForSeller.Status);
         Assert.Equal(new[] { 2, 3 }, repository.ProductForSeller.Categories.Select(category => category.CategoryId));
+        Assert.Equal(
+            new[] { (1, "https://example.com/poncho-1.jpg"), (2, "https://example.com/poncho-2.jpg") },
+            repository.ProductForSeller.Images.Select(image => (image.DisplayOrder, image.Url)));
     }
 
     [Fact]
