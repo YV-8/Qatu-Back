@@ -25,6 +25,12 @@ public sealed class PublishProductRequestDto
 
     public IReadOnlyCollection<int>? CategoryIds { get; init; }
 
-    public IReadOnlyCollection<string>? Images { get; init; }
+    public IReadOnlyCollection<ProductImageInputDto>? Images { get; init; }
 
+}
+
+public sealed class ProductImageInputDto
+{
+    public string? Url { get; init; }
+    public int DisplayOrder { get; init; }
 }

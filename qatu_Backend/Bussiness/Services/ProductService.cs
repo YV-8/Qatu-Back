@@ -1,4 +1,3 @@
-using System.Text.Json;
 using qatu_Backend.Bussiness.Dtos;
 using qatu_Backend.Bussiness.Interfaces;
 using qatu_Backend.Domain.Entities;
@@ -137,7 +136,6 @@ public sealed class ProductService : IProductService
             Description = product.Description,
             Price = product.Price,
             StockQuantity = product.StockQuantity,
-            AdditionalInfo = ParseAdditionalInfo(product.AdditionalInfoJson),
             Seller = new SellerSummaryDto
             {
                 SellerId = product.SellerId,
@@ -206,7 +204,6 @@ public sealed class ProductService : IProductService
             CreatedAt = DateTime.UtcNow,
             SellerId = seller.SellerId,
             Seller = seller,
-            AdditionalInfoJson = "{}",
             Ratings = new List<ProductRating>(),
             Categories = new List<Category>(),
             Images = new List<ProductImage>()
@@ -270,23 +267,18 @@ public sealed class ProductService : IProductService
         if (request.Images is not null)
         {
             product.Images.Clear();
-            var order = 1;
-            foreach (var url in request.Images.Where(u => !string.IsNullOrWhiteSpace(u)))
+            foreach (var image in request.Images
+                .Where(i => !string.IsNullOrWhiteSpace(i.Url))
+                .OrderBy(i => i.DisplayOrder))
             {
                 product.Images.Add(new ProductImage
                 {
                     ProductImageId = Guid.NewGuid(),
-                    Url = url.Trim(),
-                    DisplayOrder = order++
+                    Url = image.Url!.Trim(),
+                    DisplayOrder = image.DisplayOrder
                 });
             }
         }
-    }
-
-    private static JsonElement ParseAdditionalInfo(string? json)
-    {
-        using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(json) ? "{}" : json);
-        return document.RootElement.Clone();
     }
 
 }
