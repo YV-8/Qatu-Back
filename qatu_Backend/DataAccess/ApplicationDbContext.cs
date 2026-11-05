@@ -44,14 +44,10 @@ public class ApplicationDbContext : DbContext
                 .HasMaxLength(150);
 
             entity.Property(e => e.Description)
-                .HasMaxLength(2000);
+                .HasMaxLength(1000);
 
             entity.Property(e => e.Price)
                 .HasPrecision(12, 2);
-
-            entity.Property(e => e.AdditionalInfoJson)
-                .HasColumnType("jsonb")
-                .HasDefaultValue("{}");
 
             entity.Property(e => e.Status)
                 .HasConversion<string>()

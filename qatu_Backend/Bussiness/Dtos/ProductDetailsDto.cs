@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace qatu_Backend.Bussiness.Dtos;
 
 public sealed class ProductDetailsDto
@@ -9,7 +7,6 @@ public sealed class ProductDetailsDto
     public string? Description { get; init; }
     public decimal Price { get; init; }
     public int StockQuantity { get; init; }
-    public JsonElement AdditionalInfo { get; init; }
     public required SellerSummaryDto Seller { get; init; }
     public required IReadOnlyCollection<CategoryDto> Categories { get; init; }
     public required IReadOnlyCollection<ProductImageDto> Images { get; init; }
