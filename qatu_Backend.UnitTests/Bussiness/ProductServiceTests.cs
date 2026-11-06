@@ -602,6 +602,41 @@ public sealed class ProductServiceTests
     }
 
     [Fact]
+    public async Task UpdateProductInfoAsync_WhenRequiredFieldsAreMissing_SavesAsDraft()
+    {
+        var product = CreateProduct(ProductStatus.Published);
+        product.Description = null;
+        product.Images.Clear();
+        product.Categories.Clear();
+        var repository = new FakeProductRepository { ProductForSeller = product };
+        var service = CreateService(repository);
+
+        var result = await service.UpdateProductInfoAsync(
+            product.ProductId,
+            new UpdateProductInfoRequestDto { StockQuantity = 1 });
+
+        Assert.Equal("draft", ProductLifecycle.ToApiName(product.Status));
+        Assert.Equal("draft", result.Message[^5..]);
+        Assert.Equal(1, repository.SaveChangesCallCount);
+    }
+
+    [Fact]
+    public async Task UpdateProductInfoAsync_WhenStockIsZero_DoesNotSaveProduct()
+    {
+        var product = CreateProduct(ProductStatus.Published);
+        var repository = new FakeProductRepository { ProductForSeller = product };
+        var service = CreateService(repository);
+
+        var exception = await Assert.ThrowsAsync<IncompleteProductException>(() =>
+            service.UpdateProductInfoAsync(
+                product.ProductId,
+                new UpdateProductInfoRequestDto { StockQuantity = 0 }));
+
+        Assert.Contains(exception.Details, detail => detail.Field == "stockQuantity");
+        Assert.Equal(0, repository.SaveChangesCallCount);
+    }
+
+    [Fact]
     public async Task GetSellerProductsAsync_MapsCategories()
     {
         var product = CreateProduct(ProductStatus.Draft);

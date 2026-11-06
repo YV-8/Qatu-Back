@@ -33,7 +33,7 @@ public sealed class SellerProductsController : ControllerBase
     private UnprocessableEntityObjectResult InvalidStatus() =>
         UnprocessableEntity(new ApiErrorDto(
             Code: "INVALID_STATUS",
-            Message: "Status must be one of: draft, published, archived."));
+            Message: $"Status must be one of: {ProductStatusParser.AllowedNames}."));
 
     [HttpGet]
     public async Task<ActionResult<IReadOnlyCollection<SellerProductListItemDto>>> ListMine(

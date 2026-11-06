@@ -218,7 +218,6 @@ public sealed class ProductService : IProductService
         }
         catch (IncompleteProductException)
         {
-            ProductValidator.ValidateForDraft(product);
             product.Status = ProductStatus.Draft;
         }
 
@@ -266,6 +265,14 @@ public sealed class ProductService : IProductService
 
         if (request.Images is not null)
         {
+            if (request.Images.Count > 5)
+            {
+                throw new IncompleteProductException(new[]
+                {
+                    new ValidationErrorDetailDto("images", "A maximum of 5 product images are allowed.")
+                });
+            }
+
             product.Images.Clear();
             foreach (var image in request.Images
                 .Where(i => !string.IsNullOrWhiteSpace(i.Url))
@@ -309,6 +316,7 @@ public sealed class ProductService : IProductService
         };
 
         await ApplyChangesAsync(product, dto, cancellationToken);
+        ProductValidator.ValidateForUpdate(product, request.Price.HasValue);
 
         try
         {
@@ -320,7 +328,6 @@ public sealed class ProductService : IProductService
         }
         catch (IncompleteProductException)
         {
-            ProductValidator.ValidateForDraft(product);
             product.Status = ProductStatus.Draft;
         }
 
