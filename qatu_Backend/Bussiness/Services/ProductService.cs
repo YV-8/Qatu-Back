@@ -240,7 +240,7 @@ public sealed class ProductService : IProductService
     private async Task ApplyChangesAsync(
     Product product, PublishProductRequestDto request, CancellationToken ct)
     {
-        if (!string.IsNullOrWhiteSpace(request.Name))
+        if (request.Name is not null)
             product.Name = request.Name.Trim();
 
         if (request.Description is not null)
@@ -252,7 +252,7 @@ public sealed class ProductService : IProductService
         if (request.StockQuantity.HasValue)
             product.StockQuantity = request.StockQuantity.Value;
 
-        if (request.CategoryIds is { Count: > 0 })
+        if (request.CategoryIds is not null)
         {
             var categories = await _productRepository.GetOrCreateCategoriesAsync(
                 request.CategoryIds,
@@ -266,19 +266,166 @@ public sealed class ProductService : IProductService
 
         if (request.Images is not null)
         {
-            product.Images.Clear();
-            foreach (var image in request.Images
-                .Where(i => !string.IsNullOrWhiteSpace(i.Url))
-                .OrderBy(i => i.DisplayOrder))
+            if (request.Images.Count > 5)
             {
-                product.Images.Add(new ProductImage
+                throw new IncompleteProductException(new[]
                 {
-                    ProductImageId = Guid.NewGuid(),
-                    Url = image.Url!.Trim(),
-                    DisplayOrder = image.DisplayOrder
+                    new ValidationErrorDetailDto("images", "A maximum of 5 product images are allowed.")
                 });
             }
+
+            var images = request.Images
+                .Where(i => !string.IsNullOrWhiteSpace(i.Url))
+                .OrderBy(i => i.DisplayOrder)
+                .ToList();
+
+            if (images.Select(i => i.DisplayOrder).Distinct().Count() != images.Count)
+            {
+                throw new IncompleteProductException(new[]
+                {
+                    new ValidationErrorDetailDto("images", "Image displayOrder values must be unique.")
+                });
+            }
+
+            var orders = images.Select(i => i.DisplayOrder).ToHashSet();
+            foreach (var existing in product.Images.Where(i => !orders.Contains(i.DisplayOrder)).ToList())
+                product.Images.Remove(existing);
+
+            foreach (var image in images)
+            {
+                var existing = product.Images.FirstOrDefault(i => i.DisplayOrder == image.DisplayOrder);
+                if (existing is not null)
+                    existing.Url = image.Url!.Trim();
+                else
+                    product.Images.Add(new ProductImage
+                    {
+                        Url = image.Url!.Trim(),
+                        DisplayOrder = image.DisplayOrder
+                    });
+            }
         }
+    }
+
+    public async Task<ProductUpdateResponseDto> UpdateProductInfoAsync(
+        int productId,
+        UpdateProductInfoRequestDto request,
+        CancellationToken cancellationToken = default)
+    {
+        var seller = await ResolveSellerAsync(cancellationToken);
+        var product = await _productRepository.GetByIdDetailsSellerAsync(
+            productId,
+            cancellationToken);
+
+        if (product is null || product.SellerId != seller.SellerId)
+        {
+            throw new SellerUnavailableException(
+                "PRODUCT_NOT_FOUND",
+                "Product not found or does not belong to this seller.");
+        }
+
+        var dto = new PublishProductRequestDto
+        {
+            Name = request.Name,
+            Description = request.Description,
+            Price = request.Price,
+            StockQuantity = request.StockQuantity,
+            CategoryIds = request.CategoryIds,
+            Images = request.Images
+        };
+
+        await ApplyChangesAsync(product, dto, cancellationToken);
+        ProductValidator.ValidateForUpdate(product, request.Price.HasValue);
+
+        try
+        {
+            ProductValidator.ValidateForPublish(product);
+            if (product.Status == ProductStatus.Draft)
+            {
+                product.Status = ProductStatus.Published;
+            }
+        }
+        catch (IncompleteProductException)
+        {
+            product.Status = ProductStatus.Draft;
+        }
+
+        product.UpdatedAt = DateTime.UtcNow;
+        await _productRepository.SaveChangesAsync(cancellationToken);
+
+        return new ProductUpdateResponseDto
+        {
+            ProductId = product.ProductId,
+            Message = $"Product updated successfully. Status: {ProductLifecycle.ToApiName(product.Status)}",
+            UpdatedAt = product.UpdatedAt.Value
+        };
+    }
+
+    public async Task<ProductUpdateResponseDto> UpdateProductStatusAsync(
+        int productId,
+        UpdateProductStatusRequestDto request,
+        CancellationToken cancellationToken = default)
+    {
+        if (!ProductStatusParser.TryParse(request.Status, out var newStatus))
+        {
+            throw new ProductStatusConflictException(
+                "INVALID_STATUS",
+                "Status must be one of: draft, published, withdrawn, archived.");
+        }
+
+        var seller = await ResolveSellerAsync(cancellationToken);
+        var product = await _productRepository.GetByIdDetailsSellerAsync(
+            productId,
+            cancellationToken);
+
+        if (product is null || product.SellerId != seller.SellerId)
+        {
+            throw new SellerUnavailableException(
+                "PRODUCT_NOT_FOUND",
+                "Product not found or does not belong to this seller.");
+        }
+
+        if (product.Status == newStatus)
+        {
+            return new ProductUpdateResponseDto
+            {
+                ProductId = product.ProductId,
+                Message = $"Product status is already {ProductLifecycle.ToApiName(newStatus)}.",
+                UpdatedAt = product.UpdatedAt ?? product.CreatedAt
+            };
+        }
+
+        ProductValidator.ValidatePublishedStatusTransition(product.Status, newStatus);
+
+        if (newStatus == ProductStatus.Published)
+        {
+            ProductValidator.ValidateForPublish(product);
+            product.Status = ProductStatus.Published;
+        }
+        else if (newStatus == ProductStatus.Draft)
+        {
+            ProductValidator.ValidateForDraft(product);
+            product.Status = ProductStatus.Draft;
+        }
+        else if (ProductLifecycle.CanTransition(product.Status, newStatus))
+        {
+            product.Status = newStatus;
+        }
+        else
+        {
+            throw new ProductStatusConflictException(
+                "INVALID_TRANSITION",
+                $"Cannot transition from {ProductLifecycle.ToApiName(product.Status)} to {ProductLifecycle.ToApiName(newStatus)}.");
+        }
+
+        product.UpdatedAt = DateTime.UtcNow;
+        await _productRepository.SaveChangesAsync(cancellationToken);
+
+        return new ProductUpdateResponseDto
+        {
+            ProductId = product.ProductId,
+            Message = $"Product status updated to {ProductLifecycle.ToApiName(product.Status)}.",
+            UpdatedAt = product.UpdatedAt.Value
+        };
     }
 
 }

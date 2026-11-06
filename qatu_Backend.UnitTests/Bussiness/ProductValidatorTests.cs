@@ -53,6 +53,56 @@ public sealed class ProductValidatorTests
     }
 
     [Fact]
+    public void ValidateForUpdate_WhenStockIsLessThanOne_ThrowsWithStockField()
+    {
+        var product = new Product
+        {
+            Name = "Updated product",
+            StockQuantity = 0
+        };
+
+        var exception = Assert.Throws<IncompleteProductException>(
+            () => ProductValidator.ValidateForUpdate(product, priceWasProvided: false));
+
+        Assert.Contains(exception.Details, detail => detail.Field == "stockQuantity");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(0.99)]
+    [InlineData(2000.01)]
+    public void ValidateForUpdate_WhenProvidedPriceIsOutOfRange_ThrowsWithPriceField(decimal price)
+    {
+        var product = new Product
+        {
+            Name = "Updated product",
+            Price = price,
+            StockQuantity = 1
+        };
+
+        var exception = Assert.Throws<IncompleteProductException>(
+            () => ProductValidator.ValidateForUpdate(product, priceWasProvided: true));
+
+        Assert.Contains(exception.Details, detail => detail.Field == "price");
+    }
+
+    [Fact]
+    public void ValidateForUpdate_WhenDescriptionExceeds1000Characters_ThrowsWithDescriptionField()
+    {
+        var product = new Product
+        {
+            Name = "Updated product",
+            Description = new string('a', 1001),
+            StockQuantity = 1
+        };
+
+        var exception = Assert.Throws<IncompleteProductException>(
+            () => ProductValidator.ValidateForUpdate(product, priceWasProvided: false));
+
+        Assert.Contains(exception.Details, detail => detail.Field == "description");
+    }
+
+    [Fact]
     public void ValidateForPublish_WhenRequiredDataIsMissing_ReportsAllMissingFields()
     {
         var product = new Product
@@ -179,5 +229,34 @@ public sealed class ProductValidatorTests
             () => ProductValidator.ValidateForPublish(product));
 
         Assert.Contains(exception.Details, detail => detail.Field == "description");
+    }
+
+    [Theory]
+    [InlineData(ProductStatus.Archived)]
+    [InlineData(ProductStatus.Withdrawn)]
+    public void ValidatePublishedStatusTransition_WhenTransitioningToArchivedOrWithdrawn_DoesNotThrow(ProductStatus newStatus)
+    {
+        ProductValidator.ValidatePublishedStatusTransition(ProductStatus.Published, newStatus);
+    }
+
+    [Theory]
+    [InlineData(ProductStatus.Draft)]
+    [InlineData(ProductStatus.Published)]
+    public void ValidatePublishedStatusTransition_WhenPublishedTransitionsToInvalidStatus_Throws(ProductStatus newStatus)
+    {
+        var exception = Assert.Throws<IncompleteProductException>(
+            () => ProductValidator.ValidatePublishedStatusTransition(ProductStatus.Published, newStatus));
+
+        Assert.Contains(exception.Details, detail => detail.Field == "status");
+    }
+
+    [Theory]
+    [InlineData(ProductStatus.Draft)]
+    [InlineData(ProductStatus.Published)]
+    [InlineData(ProductStatus.Archived)]
+    [InlineData(ProductStatus.Withdrawn)]
+    public void ValidatePublishedStatusTransition_WhenTransitioningFromDraft_DoesNotThrow(ProductStatus newStatus)
+    {
+        ProductValidator.ValidatePublishedStatusTransition(ProductStatus.Draft, newStatus);
     }
 }
