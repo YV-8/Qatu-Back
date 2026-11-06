@@ -1,11 +1,13 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.OData;
 using Microsoft.AspNetCore.Diagnostics;
 using System.Text.Json.Serialization;
 using qatu_Backend.Api.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using Microsoft.OData.ModelBuilder;
 using qatu_Backend.Bussiness.Dtos;
 using qatu_Backend.Bussiness.Interfaces;
 using qatu_Backend.Bussiness.Services;
@@ -17,6 +19,12 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 const string SupabaseBearerScheme = "SupabaseJwt";
 
+var odataModelBuilder = new ODataConventionModelBuilder();
+odataModelBuilder.ComplexType<CategoryDto>();
+var productsEntitySet = odataModelBuilder.EntitySet<ProductListItemDto>("products");
+productsEntitySet.EntityType.HasKey(product => product.ProductId);
+var odataModel = odataModelBuilder.GetEdmModel();
+
 builder.Services.AddSingleton<ICurrentSellerProvider, SeededSellerProvider>();
 builder.Services.AddControllers(options =>
 {
@@ -25,6 +33,15 @@ builder.Services.AddControllers(options =>
 }).AddJsonOptions(options =>
 {
     options.JsonSerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
+}).AddOData(options =>
+{
+    options
+        .Select()
+        .Filter()
+        .OrderBy()
+        .Count()
+        .SetMaxTop(100)
+        .AddRouteComponents("api/v1", odataModel);
 });
 builder.Services.AddOpenApi(options =>
 {
