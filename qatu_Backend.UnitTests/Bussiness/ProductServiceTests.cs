@@ -602,6 +602,81 @@ public sealed class ProductServiceTests
     }
 
     [Fact]
+    public async Task UpdateProductInfoAsync_WhenRequiredFieldsAreMissing_SavesAsDraft()
+    {
+        var repository = new FakeProductRepository();
+        var product = CreateProduct(ProductStatus.Published);
+        product.SellerId = repository.DefaultApprovedSeller!.SellerId;
+        product.Seller = repository.DefaultApprovedSeller;
+        product.Description = null;
+        product.Images.Clear();
+        product.Categories.Clear();
+        repository.ProductForSeller = product;
+        var service = CreateService(repository);
+
+        var result = await service.UpdateProductInfoAsync(
+            product.ProductId,
+            new UpdateProductInfoRequestDto
+            {
+                Name = string.Empty,
+                StockQuantity = 1,
+                CategoryIds = Array.Empty<int>()
+            });
+
+        Assert.Equal("draft", ProductLifecycle.ToApiName(product.Status));
+        Assert.Equal(product.ProductId, result.ProductId);
+        Assert.Equal(1, repository.SaveChangesCallCount);
+    }
+
+    [Fact]
+    public async Task UpdateProductInfoAsync_WhenStockIsZero_DoesNotSaveProduct()
+    {
+        var repository = new FakeProductRepository();
+        var product = CreateProduct(ProductStatus.Published);
+        product.SellerId = repository.DefaultApprovedSeller!.SellerId;
+        product.Seller = repository.DefaultApprovedSeller;
+        repository.ProductForSeller = product;
+        var service = CreateService(repository);
+
+        var exception = await Assert.ThrowsAsync<IncompleteProductException>(() =>
+            service.UpdateProductInfoAsync(
+                product.ProductId,
+                new UpdateProductInfoRequestDto { StockQuantity = 0 }));
+
+        Assert.Contains(exception.Details, detail => detail.Field == "stockQuantity");
+        Assert.Equal(0, repository.SaveChangesCallCount);
+    }
+
+    [Fact]
+    public async Task UpdateProductInfoAsync_WhenMoreThanFiveImagesAreProvided_DoesNotSaveProduct()
+    {
+        var repository = new FakeProductRepository();
+        var product = CreateProduct(ProductStatus.Published);
+        product.SellerId = repository.DefaultApprovedSeller!.SellerId;
+        product.Seller = repository.DefaultApprovedSeller;
+        repository.ProductForSeller = product;
+        var service = CreateService(repository);
+
+        var exception = await Assert.ThrowsAsync<IncompleteProductException>(() =>
+            service.UpdateProductInfoAsync(
+                product.ProductId,
+                new UpdateProductInfoRequestDto
+                {
+                    StockQuantity = 1,
+                    Images = Enumerable.Range(1, 6)
+                        .Select(order => new ProductImageInputDto
+                        {
+                            Url = $"https://example.com/image-{order}.jpg",
+                            DisplayOrder = order
+                        })
+                        .ToArray()
+                }));
+
+        Assert.Contains(exception.Details, detail => detail.Field == "images");
+        Assert.Equal(0, repository.SaveChangesCallCount);
+    }
+
+    [Fact]
     public async Task GetSellerProductsAsync_MapsCategories()
     {
         var product = CreateProduct(ProductStatus.Draft);

@@ -27,7 +27,15 @@ public sealed class ProductStatusConflictException : Exception
 public sealed class SellerUnavailableException : Exception
 {
     public SellerUnavailableException()
-        : base("The seller does not exist or is not approved.") { }
+        : base("The seller does not exist or is not approved.")
+    {
+        Code = "SELLER_UNAVAILABLE";
+    }
 
-    public string Code => "SELLER_UNAVAILABLE";
+    public SellerUnavailableException(string code, string message) : base(message)
+    {
+        Code = code;
+    }
+
+    public string Code { get; }
 }

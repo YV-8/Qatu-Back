@@ -121,7 +121,12 @@ public static class DatabaseSeeder
             "Artesanías",
             "Textiles",
             "Tecnología",
-            "Instrumentos Musicales"
+            "Instrumentos Musicales",
+            "Hogar",
+            "Belleza y Cuidado Personal",
+            "Juguetes",
+            "Deportes",
+            "Accesorios"
         };
 
         var categories = await context.Categories

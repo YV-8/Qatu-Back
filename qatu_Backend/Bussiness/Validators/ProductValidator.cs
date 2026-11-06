@@ -34,6 +34,48 @@ public static class ProductValidator
         ThrowIfAny(errors);
     }
 
+    public static void ValidateForUpdate(Product product, bool priceWasProvided)
+    {
+        var errors = new List<ValidationErrorDetailDto>();
+
+        if (product.StockQuantity < 1)
+        {
+            errors.Add(new("stockQuantity", "Stock quantity must be at least 1."));
+        }
+
+        if ((priceWasProvided || product.Price != 0)
+            && (product.Price < MinPrice || product.Price > MaxPrice))
+        {
+            errors.Add(new("price", $"Price must be between {MinPrice} and {MaxPrice}."));
+        }
+
+        CheckMaxDescription(product, errors);
+        CheckImages(product, errors);
+        CheckMaxCategories(product, errors);
+
+        ThrowIfAny(errors);
+    }
+
+    /// <summary>
+    /// Validates status transitions for published products.
+    /// If a product is published, it can only transition to Archived or Withdrawn.
+    /// </summary>
+    public static void ValidatePublishedStatusTransition(ProductStatus currentStatus, ProductStatus newStatus)
+    {
+        var errors = new List<ValidationErrorDetailDto>();
+
+        if (currentStatus == ProductStatus.Published)
+        {
+            if (newStatus != ProductStatus.Archived && newStatus != ProductStatus.Withdrawn)
+            {
+                errors.Add(new("status", 
+                    "A published product can only be transitioned to Archived or Withdrawn status."));
+            }
+        }
+
+        ThrowIfAny(errors);
+    }
+
     /// Todo lo necesario para que un comprador lo vea.
     public static void ValidateForPublish(Product product)
     {
@@ -49,7 +91,7 @@ public static class ProductValidator
         }
 
         CheckName(product, errors);
-        CheckStock(product, errors);
+        CheckMinimumStock(product, errors);
 
         if (product.Price < MinPrice || product.Price > MaxPrice)
         {
@@ -136,6 +178,14 @@ public static class ProductValidator
         if (product.StockQuantity < 0)
         {
             errors.Add(new("stockQuantity", "Stock quantity cannot be negative."));
+        }
+    }
+
+    private static void CheckMinimumStock(Product product, List<ValidationErrorDetailDto> errors)
+    {
+        if (product.StockQuantity < 1)
+        {
+            errors.Add(new("stockQuantity", "Stock quantity must be at least 1."));
         }
     }
 

@@ -192,6 +192,18 @@ public sealed class ProductsControllerSearchTests
             ReceivedSellerStatus = status;
             return Task.FromResult(SellerProducts);
         }
+
+        public Task<ProductUpdateResponseDto> UpdateProductInfoAsync(
+            int productId,
+            UpdateProductInfoRequestDto request,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<ProductUpdateResponseDto> UpdateProductStatusAsync(
+            int productId,
+            UpdateProductStatusRequestDto request,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     [Theory]
