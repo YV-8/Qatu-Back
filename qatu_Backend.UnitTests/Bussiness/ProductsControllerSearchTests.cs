@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OData.Query;
 using qatu_Backend.Api.Controllers;
 using qatu_Backend.Bussiness.Dtos;
 using qatu_Backend.Bussiness.Interfaces;
@@ -9,132 +10,59 @@ namespace qatu_Backend.UnitTests.Controllers;
 
 public sealed class ProductsControllerSearchTests
 {
-    [Theory]
-    [InlineData("qu")]
-    [InlineData("café")]
-    public async Task GetPaged_WhenQueryLengthIsValid_ReturnsOk(string q)
-    {
-        var service = new FakeProductService();
-        var controller = new ProductsController(service);
-
-        var result = await controller.GetPaged(
-            new ProductListRequestDto { Query = q },
-            CancellationToken.None);
-
-        Assert.IsType<OkObjectResult>(result.Result);
-        Assert.Equal(1, service.GetPagedCallCount);
-        Assert.Equal(q, service.ReceivedRequest?.Query);
-    }
-
     [Fact]
-    public async Task GetPaged_WhenQueryIsExactly100Characters_ReturnsOk()
+    public void Get_ReturnsThePublishedProductsQueryable()
     {
-        var service = new FakeProductService();
-        var controller = new ProductsController(service);
-
-        var result = await controller.GetPaged(
-            new ProductListRequestDto { Query = new string('a', 100) },
-            CancellationToken.None);
-
-        Assert.IsType<OkObjectResult>(result.Result);
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("   ")]
-    public async Task GetPaged_WhenQueryIsBlank_ReturnsOkWithoutSearch(string? q)
-    {
-        var service = new FakeProductService();
-        var controller = new ProductsController(service);
-
-        var result = await controller.GetPaged(
-            new ProductListRequestDto { Query = q },
-            CancellationToken.None);
-
-        Assert.IsType<OkObjectResult>(result.Result);
-        Assert.Equal(1, service.GetPagedCallCount);
-    }
-
-    [Fact]
-    public async Task GetPaged_WhenNoProductsMatch_ReturnsOkWithEmptyItems()
-    {
-        var service = new FakeProductService();
-        var controller = new ProductsController(service);
-
-        var result = await controller.GetPaged(
-            new ProductListRequestDto { Query = "zzzz" },
-            CancellationToken.None);
-
-        var ok = Assert.IsType<OkObjectResult>(result.Result);
-        var page = Assert.IsType<PagedResultDto<ProductListItemDto>>(ok.Value);
-        Assert.Empty(page.Items);
-        Assert.Equal(0, page.TotalCount);
-    }
-
-    [Theory]
-    [InlineData("INVALID_SORT")]
-    [InlineData("QUERY_TOO_SHORT")]
-    [InlineData("QUERY_TOO_LONG")]
-    [InlineData("INVALID_PRICE_RANGE")]
-    [InlineData("UNKNOWN_CATEGORY")]
-    public async Task GetPaged_WhenTheServiceRejectsAFilter_ReturnsBadRequestWithTheCode(
-        string code)
-    {
+        var product = new ProductListItemDto
+        {
+            ProductId = 12,
+            Name = "Producto",
+            Price = 25,
+            StockQuantity = 4,
+            Tags = Array.Empty<CategoryDto>()
+        };
         var service = new FakeProductService
         {
-            ExceptionToThrow = new ProductFilterException(code, "rejected")
+            PublishedProducts = new[] { product }.AsQueryable()
         };
         var controller = new ProductsController(service);
 
-        var result = await controller.GetPaged(
-            new ProductListRequestDto(),
-            CancellationToken.None);
+        var result = controller.Get();
 
-        var badRequest = Assert.IsType<BadRequestObjectResult>(result.Result);
-        var error = Assert.IsType<ApiErrorDto>(badRequest.Value);
-        Assert.Equal(code, error.Code);
-        Assert.Equal("rejected", error.Message);
-    }
-
-    [Theory]
-    [InlineData("newest")]
-    [InlineData("price_asc")]
-    [InlineData("price_desc")]
-    [InlineData("rating")]
-    public async Task GetPaged_PassesTheSortToTheService(string sort)
-    {
-        var service = new FakeProductService();
-        var controller = new ProductsController(service);
-
-        var result = await controller.GetPaged(
-            new ProductListRequestDto { Sort = sort },
-            CancellationToken.None);
-
-        Assert.IsType<OkObjectResult>(result.Result);
-        Assert.Equal(sort, service.ReceivedRequest?.Sort);
+        Assert.Same(service.PublishedProducts, result);
+        Assert.Equal(product, Assert.Single(result));
     }
 
     [Fact]
-    public async Task GetPaged_WhenSomethingUnexpectedFails_DoesNotHideTheError()
+    public void Get_EnablesOnlyBoundedODataQueryOptions()
     {
-        // exception handler (generic 500) instead of becoming a 400.
-        var service = new FakeProductService
-        {
-            UnexpectedException = new InvalidOperationException("database down")
-        };
-        var controller = new ProductsController(service);
+        var getAction = typeof(ProductsController).GetMethod(nameof(ProductsController.Get));
+        var query = Assert.Single(
+            getAction!.GetCustomAttributes(typeof(EnableQueryAttribute), inherit: true));
+        var enableQuery = Assert.IsType<EnableQueryAttribute>(query);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            controller.GetPaged(new ProductListRequestDto(), CancellationToken.None));
+        Assert.Equal(100, enableQuery.PageSize);
+        Assert.Equal(20, enableQuery.MaxNodeCount);
+        Assert.Equal(
+            AllowedQueryOptions.Filter
+                | AllowedQueryOptions.OrderBy
+                | AllowedQueryOptions.Top
+                | AllowedQueryOptions.Skip
+                | AllowedQueryOptions.Count
+                | AllowedQueryOptions.Select,
+            enableQuery.AllowedQueryOptions);
     }
 
     private sealed class FakeProductService : IProductService
     {
+        public IQueryable<ProductListItemDto> PublishedProducts { get; init; } =
+            Array.Empty<ProductListItemDto>().AsQueryable();
         public ProductListRequestDto? ReceivedRequest { get; private set; }
         public int GetPagedCallCount { get; private set; }
         public ProductFilterException? ExceptionToThrow { get; init; }
         public Exception? UnexpectedException { get; init; }
+
+        public IQueryable<ProductListItemDto> GetPublishedProducts() => PublishedProducts;
 
         public Task<PagedResultDto<ProductListItemDto>> GetPagedAsync(
             ProductListRequestDto request,

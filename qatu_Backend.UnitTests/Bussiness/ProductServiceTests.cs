@@ -394,6 +394,9 @@ public sealed class ProductServiceTests
         public decimal? ReceivedMaxPrice { get; private set; }
         public Guid? ReceivedSellerId { get; private set; }
 
+        public IQueryable<Product> GetPublishedProducts() =>
+            throw new NotSupportedException();
+
         public Task<(IReadOnlyCollection<ProductListItem> Items, int TotalCount)>
             GetPagedAsync(
                 int page,

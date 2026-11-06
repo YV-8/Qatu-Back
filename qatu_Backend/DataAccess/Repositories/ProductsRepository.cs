@@ -56,10 +56,7 @@ public class ProductRepository
                 @@ to_tsquery('spanish', public.f_unaccent({tsQuery}))
         """);
 
-        var query = source
-            .AsNoTracking()
-            .Where(product => product.Status == status
-                && product.Seller.Status == SellerStatus.Approved);
+        var query = ApplyPublicVisibility(source, status);
 
         if (categoryId.HasValue)
         {
@@ -117,6 +114,15 @@ public class ProductRepository
 
         return (items, totalCount);
     }
+
+    public IQueryable<Product> GetPublishedProducts() =>
+        ApplyPublicVisibility(_context.Products.AsNoTracking(), ProductStatus.Published);
+
+    private static IQueryable<Product> ApplyPublicVisibility(
+        IQueryable<Product> source,
+        ProductStatus status) =>
+        source.Where(product => product.Status == status
+            && product.Seller.Status == SellerStatus.Approved);
 
     public Task<bool> CategoryExistsAsync(
         int categoryId,

@@ -18,6 +18,8 @@ public interface IProductRepository : IRepository<Product, int>
         ProductSort sort = ProductSort.Newest,
         CancellationToken cancellationToken = default);
 
+    IQueryable<Product> GetPublishedProducts();
+
     Task<bool> CategoryExistsAsync(
         int categoryId,
         CancellationToken cancellationToken = default);

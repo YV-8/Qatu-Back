@@ -18,6 +18,33 @@ public sealed class ProductService : IProductService
         _currentSeller = currentSeller;
     }
 
+    public IQueryable<ProductListItemDto> GetPublishedProducts() =>
+        _productRepository.GetPublishedProducts()
+            .Select(product => new ProductListItemDto
+            {
+                ProductId = product.ProductId,
+                Name = product.Name,
+                Description = product.Description,
+                Price = product.Price,
+                StockQuantity = product.StockQuantity,
+                MainImageUrl = product.Images
+                    .OrderBy(image => image.DisplayOrder)
+                    .Select(image => image.Url)
+                    .FirstOrDefault(),
+                Tags = product.Categories
+                    .OrderBy(category => category.Name)
+                    .Select(category => new CategoryDto
+                    {
+                        CategoryId = category.CategoryId,
+                        Name = category.Name
+                    })
+                    .ToList(),
+                AverageRating = product.Ratings
+                    .Select(rating => (double?)rating.Rating)
+                    .Average() ?? 0,
+                RatingCount = product.Ratings.Count
+            });
+
     public async Task<PagedResultDto<ProductListItemDto>> GetPagedAsync(
         ProductListRequestDto request,
         CancellationToken cancellationToken = default)

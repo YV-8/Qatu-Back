@@ -165,6 +165,9 @@ public sealed class SellerDashboardServiceTests
         public string? ReceivedExternalIdentityId { get; private set; }
         public int? ReceivedLowStockThreshold { get; private set; }
 
+        public IQueryable<Product> GetPublishedProducts() =>
+            throw new NotSupportedException();
+
         public Task<SellerDashboardSnapshot?> GetDashboardByUserAsync(
             string externalIdentityId,
             int lowStockThreshold,

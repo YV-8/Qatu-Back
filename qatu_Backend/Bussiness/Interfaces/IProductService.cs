@@ -4,6 +4,8 @@ namespace qatu_Backend.Bussiness.Interfaces;
 
 public interface IProductService
 {
+    IQueryable<ProductListItemDto> GetPublishedProducts();
+
     Task<PagedResultDto<ProductListItemDto>> GetPagedAsync(
         ProductListRequestDto request,
         CancellationToken cancellationToken = default);
