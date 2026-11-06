@@ -56,6 +56,26 @@ public static class ProductValidator
         ThrowIfAny(errors);
     }
 
+    /// <summary>
+    /// Validates status transitions for published products.
+    /// If a product is published, it can only transition to Archived or Withdrawn.
+    /// </summary>
+    public static void ValidatePublishedStatusTransition(ProductStatus currentStatus, ProductStatus newStatus)
+    {
+        var errors = new List<ValidationErrorDetailDto>();
+
+        if (currentStatus == ProductStatus.Published)
+        {
+            if (newStatus != ProductStatus.Archived && newStatus != ProductStatus.Withdrawn)
+            {
+                errors.Add(new("status", 
+                    "A published product can only be transitioned to Archived or Withdrawn status."));
+            }
+        }
+
+        ThrowIfAny(errors);
+    }
+
     /// Todo lo necesario para que un comprador lo vea.
     public static void ValidateForPublish(Product product)
     {

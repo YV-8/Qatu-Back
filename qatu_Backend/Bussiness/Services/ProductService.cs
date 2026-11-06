@@ -394,6 +394,8 @@ public sealed class ProductService : IProductService
             };
         }
 
+        ProductValidator.ValidatePublishedStatusTransition(product.Status, newStatus);
+
         if (newStatus == ProductStatus.Published)
         {
             ProductValidator.ValidateForPublish(product);

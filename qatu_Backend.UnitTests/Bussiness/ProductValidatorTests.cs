@@ -230,4 +230,33 @@ public sealed class ProductValidatorTests
 
         Assert.Contains(exception.Details, detail => detail.Field == "description");
     }
+
+    [Theory]
+    [InlineData(ProductStatus.Archived)]
+    [InlineData(ProductStatus.Withdrawn)]
+    public void ValidatePublishedStatusTransition_WhenTransitioningToArchivedOrWithdrawn_DoesNotThrow(ProductStatus newStatus)
+    {
+        ProductValidator.ValidatePublishedStatusTransition(ProductStatus.Published, newStatus);
+    }
+
+    [Theory]
+    [InlineData(ProductStatus.Draft)]
+    [InlineData(ProductStatus.Published)]
+    public void ValidatePublishedStatusTransition_WhenPublishedTransitionsToInvalidStatus_Throws(ProductStatus newStatus)
+    {
+        var exception = Assert.Throws<IncompleteProductException>(
+            () => ProductValidator.ValidatePublishedStatusTransition(ProductStatus.Published, newStatus));
+
+        Assert.Contains(exception.Details, detail => detail.Field == "status");
+    }
+
+    [Theory]
+    [InlineData(ProductStatus.Draft)]
+    [InlineData(ProductStatus.Published)]
+    [InlineData(ProductStatus.Archived)]
+    [InlineData(ProductStatus.Withdrawn)]
+    public void ValidatePublishedStatusTransition_WhenTransitioningFromDraft_DoesNotThrow(ProductStatus newStatus)
+    {
+        ProductValidator.ValidatePublishedStatusTransition(ProductStatus.Draft, newStatus);
+    }
 }
