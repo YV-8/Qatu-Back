@@ -1,15 +1,18 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OData.Query;
+using Microsoft.AspNetCore.OData.Routing.Attributes;
+using Microsoft.AspNetCore.OData.Routing.Controllers;
 using qatu_Backend.Bussiness.Dtos;
 using qatu_Backend.Bussiness.Interfaces;
 using qatu_Backend.Bussiness.Services;
-using qatu_Backend.Domain.Enums;
 
 namespace qatu_Backend.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/seller/products")]
+[ODataRouteComponent("api/v1/seller")]
 // TODO(auth): [Authorize(Roles = "Seller")]
-public sealed class SellerProductsController : ControllerBase
+public sealed class SellerProductsController : ODataController
 {
     private readonly IProductService _productService;
 
@@ -36,20 +39,14 @@ public sealed class SellerProductsController : ControllerBase
             Message: $"Status must be one of: {ProductStatusParser.AllowedNames}."));
 
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyCollection<SellerProductListItemDto>>> ListMine(
-        [FromQuery] string? status = null,
+    [EnableQuery]
+    [ProducesResponseType(typeof(IQueryable<SellerProductListItemDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IQueryable<SellerProductListItemDto>>> ListMine(
         CancellationToken cancellationToken = default)
     {
-        ProductStatus? filter = null;
-        if (!string.IsNullOrWhiteSpace(status))
-        {
-            if (!ProductStatusParser.TryParse(status, out var parsed)) return InvalidStatus();
-            filter = parsed;
-        }
-
         try
         {
-            return Ok(await _productService.GetSellerProductsAsync(filter, cancellationToken));
+            return Ok(await _productService.GetSellerProductsAsync(cancellationToken));
         }
         catch (SellerUnavailableException ex)
         {

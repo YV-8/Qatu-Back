@@ -6,10 +6,6 @@ public interface IProductService
 {
     IQueryable<ProductListItemDto> GetPublishedProducts();
 
-    Task<PagedResultDto<ProductListItemDto>> GetPagedAsync(
-        ProductListRequestDto request,
-        CancellationToken cancellationToken = default);
-
     Task<ProductDetailsDto?> GetDetailsAsync(
         int productId,
         CancellationToken cancellationToken = default);
@@ -17,8 +13,8 @@ public interface IProductService
     Task<ProductStatusResponseDto> CreateAsync(
         PublishProductRequestDto request, CancellationToken cancellationToken = default);
     
-    Task<IReadOnlyCollection<SellerProductListItemDto>> GetSellerProductsAsync(
-        ProductStatus? status, CancellationToken cancellationToken = default);
+    Task<IQueryable<SellerProductListItemDto>> GetSellerProductsAsync(
+        CancellationToken cancellationToken = default);
 
     Task<ProductUpdateResponseDto> UpdateProductInfoAsync(
         int productId,

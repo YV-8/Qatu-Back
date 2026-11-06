@@ -14,123 +14,10 @@ public class ProductRepository
     {
     }
 
-    public async Task<(IReadOnlyCollection<ProductListItem> Items, int TotalCount)>
-    GetPagedAsync(
-        int page,
-        int pageSize,
-        int? categoryId,
-        string? searchTerm,
-        ProductStatus status,
-        decimal? minPrice = null,
-        decimal? maxPrice = null,
-        Guid? sellerId = null,
-        ProductSort sort = ProductSort.Newest,
-        CancellationToken cancellationToken = default)
-    {
-        string? tsQuery = null;
-
-        if (!string.IsNullOrWhiteSpace(searchTerm))
-        {
-            var tokens = searchTerm
-                .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-                .Select(t => new string(t.Where(char.IsLetterOrDigit).ToArray()))
-                .Where(t => t.Length > 0)
-                .Select(t => $"{t}:*")
-                .ToList();
-
-            if (tokens.Count == 0)
-            {
-                return (new List<ProductListItem>(), 0);
-            }
-
-            tsQuery = string.Join(" & ", tokens);
-        }
-
-        IQueryable<Product> source = tsQuery is null
-            ? _context.Products
-            : _context.Products.FromSqlInterpolated($"""
-        SELECT *
-        FROM "Products"
-        WHERE to_tsvector('spanish',
-                public.f_unaccent("Name" || ' ' || coalesce("Description", '')))
-                @@ to_tsquery('spanish', public.f_unaccent({tsQuery}))
-        """);
-
-        var query = ApplyPublicVisibility(source, status);
-
-        if (categoryId.HasValue)
-        {
-            query = query.Where(product =>
-                product.Categories.Any(category =>
-                    category.CategoryId == categoryId.Value));
-        }
-
-        if (minPrice.HasValue)
-        {
-            query = query.Where(product => product.Price >= minPrice.Value);
-        }
-
-        if (maxPrice.HasValue)
-        {
-            query = query.Where(product => product.Price <= maxPrice.Value);
-        }
-
-        if (sellerId.HasValue)
-        {
-            query = query.Where(product => product.SellerId == sellerId.Value);
-        }
-
-        var totalCount = await query.CountAsync(cancellationToken);
-
-        var items = await query
-            .ApplySort(sort)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(product => new ProductListItem
-            {
-                ProductId = product.ProductId,
-                Name = product.Name,
-                Description = product.Description,
-                Price = product.Price,
-                StockQuantity = product.StockQuantity,
-                MainImageUrl = product.Images
-                    .OrderBy(image => image.DisplayOrder)
-                    .Select(image => image.Url)
-                    .FirstOrDefault(),
-                Tags = product.Categories
-                    .OrderBy(category => category.Name)
-                    .Select(category => new ProductListCategory
-                    {
-                        CategoryId = category.CategoryId,
-                        Name = category.Name
-                    })
-                    .ToList(),
-                AverageRating = product.Ratings
-                    .Select(rating => (double?)rating.Rating)
-                    .Average() ?? 0,
-                RatingCount = product.Ratings.Count
-            })
-            .ToListAsync(cancellationToken);
-
-        return (items, totalCount);
-    }
-
     public IQueryable<Product> GetPublishedProducts() =>
-        ApplyPublicVisibility(_context.Products.AsNoTracking(), ProductStatus.Published);
-
-    private static IQueryable<Product> ApplyPublicVisibility(
-        IQueryable<Product> source,
-        ProductStatus status) =>
-        source.Where(product => product.Status == status
-            && product.Seller.Status == SellerStatus.Approved);
-
-    public Task<bool> CategoryExistsAsync(
-        int categoryId,
-        CancellationToken cancellationToken = default)
-    {
-        return _context.Categories
-            .AnyAsync(category => category.CategoryId == categoryId, cancellationToken);
-    }
+        _context.Products.AsNoTracking()
+            .Where(product => product.Status == ProductStatus.Published
+                && product.Seller.Status == SellerStatus.Approved);
 
     public async Task<Product?> GetDetailsAsync(
         int productId,
@@ -151,26 +38,14 @@ public class ProductRepository
                 cancellationToken);
     }
 
-    public async Task<IReadOnlyCollection<Product>> GetBySellerAsync(
-    Guid sellerId,
-    ProductStatus? status = null,
-    CancellationToken cancellationToken = default)
+    public IQueryable<Product> GetBySeller(Guid sellerId)
     {
         var query = _context.Products
             .AsNoTracking()
-            .AsSplitQuery()
-            .Include(product => product.Images)
-            .Include(product => product.Categories)
             .Where(product => product.SellerId == sellerId);
 
-        if (status.HasValue)
-        {
-            query = query.Where(product => product.Status == status.Value);
-        }
-
-        return await query
-            .OrderByDescending(product => product.CreatedAt)
-            .ToListAsync(cancellationToken);
+        return query.OrderByDescending(product => product.CreatedAt)
+            .ThenBy(product => product.ProductId);
     }
 
     public async Task<SellerDashboardSnapshot?> GetDashboardByUserAsync(
@@ -238,29 +113,6 @@ public class ProductRepository
             LowStock = lowStock,
             OutOfStock = outOfStock
         };
-    }
-
-    public async Task<(IReadOnlyCollection<Product> Items, int TotalCount)>
-        GetByCategoryAsync(
-            int categoryId,
-            int page,
-            int pageSize,
-            CancellationToken cancellationToken = default)
-    {
-        var query = _context.Products
-            .AsNoTracking()
-            .Where(product => product.Categories.Any(category =>
-                category.CategoryId == categoryId));
-
-        var totalCount = await query.CountAsync(cancellationToken);
-
-        var items = await query
-            .OrderByDescending(product => product.CreatedAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(cancellationToken);
-
-        return (items, totalCount);
     }
 
     public async Task<Product?> GetByIdDetailsSellerAsync(

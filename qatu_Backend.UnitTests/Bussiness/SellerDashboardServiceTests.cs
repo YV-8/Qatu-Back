@@ -178,34 +178,12 @@ public sealed class SellerDashboardServiceTests
             return Task.FromResult(Snapshot);
         }
 
-        public Task<(IReadOnlyCollection<ProductListItem> Items, int TotalCount)>
-            GetPagedAsync(
-                int page,
-                int pageSize,
-                int? categoryId,
-                string? searchTerm,
-                ProductStatus status,
-                decimal? minPrice = null,
-                decimal? maxPrice = null,
-                Guid? sellerId = null,
-                ProductSort sort = ProductSort.Newest,
-                CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public Task<bool> CategoryExistsAsync(
-            int categoryId,
-            CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
         public Task<Product?> GetDetailsAsync(
             int productId,
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
-        public Task<IReadOnlyCollection<Product>> GetBySellerAsync(
-            Guid sellerId,
-            ProductStatus? status = null,
-            CancellationToken cancellationToken = default) =>
+        public IQueryable<Product> GetBySeller(Guid sellerId) =>
             throw new NotSupportedException();
 
         public Task<SellerProfile?> GetApprovedSellerAsync(
@@ -234,14 +212,6 @@ public sealed class SellerDashboardServiceTests
         public Task<Product> CreateProductAsync(
             Product product,
             CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public Task<(IReadOnlyCollection<Product> Items, int TotalCount)>
-            GetByCategoryAsync(
-                int categoryId,
-                int page,
-                int pageSize,
-                CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
         public Task<Product?> GetByIdAsync(

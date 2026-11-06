@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OData.Query;
+using Microsoft.AspNetCore.OData.Routing.Attributes;
 using Microsoft.AspNetCore.OData.Routing.Controllers;
 using qatu_Backend.Bussiness.Dtos;
 using qatu_Backend.Bussiness.Interfaces;
@@ -7,6 +8,8 @@ using qatu_Backend.Bussiness.Interfaces;
 namespace qatu_Backend.Api.Controllers;
 
 [ApiController]
+[ODataRouteComponent("api/v1")]
+[Route("api/v1/Products")]
 public sealed class ProductsController : ODataController
 {
     private readonly IProductService _productService;
@@ -16,15 +19,8 @@ public sealed class ProductsController : ODataController
         _productService = productService;
     }
 
-    [EnableQuery(
-        AllowedQueryOptions = AllowedQueryOptions.Filter
-            | AllowedQueryOptions.OrderBy
-            | AllowedQueryOptions.Top
-            | AllowedQueryOptions.Skip
-            | AllowedQueryOptions.Count
-            | AllowedQueryOptions.Select,
-        PageSize = 100,
-        MaxNodeCount = 20)]
+    [EnableQuery]
+    [HttpGet]
     [ProducesResponseType(typeof(IQueryable<ProductListItemDto>), StatusCodes.Status200OK)]
     public IQueryable<ProductListItemDto> Get() =>
         _productService.GetPublishedProducts();

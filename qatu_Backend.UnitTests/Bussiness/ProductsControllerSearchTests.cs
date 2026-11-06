@@ -57,38 +57,8 @@ public sealed class ProductsControllerSearchTests
     {
         public IQueryable<ProductListItemDto> PublishedProducts { get; init; } =
             Array.Empty<ProductListItemDto>().AsQueryable();
-        public ProductListRequestDto? ReceivedRequest { get; private set; }
-        public int GetPagedCallCount { get; private set; }
-        public ProductFilterException? ExceptionToThrow { get; init; }
-        public Exception? UnexpectedException { get; init; }
 
         public IQueryable<ProductListItemDto> GetPublishedProducts() => PublishedProducts;
-
-        public Task<PagedResultDto<ProductListItemDto>> GetPagedAsync(
-            ProductListRequestDto request,
-            CancellationToken cancellationToken = default)
-        {
-            GetPagedCallCount++;
-            ReceivedRequest = request;
-
-            if (ExceptionToThrow is not null)
-            {
-                throw ExceptionToThrow;
-            }
-
-            if (UnexpectedException is not null)
-            {
-                throw UnexpectedException;
-            }
-
-            return Task.FromResult(new PagedResultDto<ProductListItemDto>
-            {
-                Items = new List<ProductListItemDto>(),
-                Page = request.Page,
-                PageSize = request.PageSize,
-                TotalCount = 0
-            });
-        }
 
         public Task<ProductDetailsDto?> GetDetailsAsync(
             int productId,
@@ -99,7 +69,7 @@ public sealed class ProductsControllerSearchTests
         public IncompleteProductException? CreateException { get; set; }
         public IReadOnlyCollection<SellerProductListItemDto> SellerProducts { get; set; } =
             Array.Empty<SellerProductListItemDto>();
-        public ProductStatus? ReceivedSellerStatus { get; private set; }
+        public CancellationToken ReceivedCancellationToken { get; private set; }
         public int GetSellerProductsCallCount { get; private set; }
 
         public Task<ProductStatusResponseDto> CreateAsync(
@@ -112,13 +82,12 @@ public sealed class ProductsControllerSearchTests
             return Task.FromResult(CreateResult!);
         }
 
-        public Task<IReadOnlyCollection<SellerProductListItemDto>> GetSellerProductsAsync(
-            ProductStatus? status,
+        public Task<IQueryable<SellerProductListItemDto>> GetSellerProductsAsync(
             CancellationToken cancellationToken = default)
         {
             GetSellerProductsCallCount++;
-            ReceivedSellerStatus = status;
-            return Task.FromResult(SellerProducts);
+            ReceivedCancellationToken = cancellationToken;
+            return Task.FromResult(SellerProducts.AsQueryable());
         }
 
         public Task<ProductUpdateResponseDto> UpdateProductInfoAsync(
@@ -173,27 +142,16 @@ public sealed class ProductsControllerSearchTests
     }
 
     [Fact]
-    public async Task ListMine_WithValidStatusPassesParsedStatusToService()
+    public async Task ListMine_ReturnsSellerProductsAndForwardsCancellation()
     {
         var service = new FakeProductService();
         var controller = new SellerProductsController(service);
+        using var cancellation = new CancellationTokenSource();
 
-        var result = await controller.ListMine("draft", CancellationToken.None);
+        var result = await controller.ListMine(cancellation.Token);
 
         Assert.IsType<OkObjectResult>(result.Result);
-        Assert.Equal(ProductStatus.Draft, service.ReceivedSellerStatus);
+        Assert.Equal(cancellation.Token, service.ReceivedCancellationToken);
         Assert.Equal(1, service.GetSellerProductsCallCount);
-    }
-
-    [Fact]
-    public async Task ListMine_WithInvalidStatusReturns422WithoutCallingService()
-    {
-        var service = new FakeProductService();
-        var controller = new SellerProductsController(service);
-
-        var result = await controller.ListMine("unknown", CancellationToken.None);
-
-        Assert.IsType<UnprocessableEntityObjectResult>(result.Result);
-        Assert.Equal(0, service.GetSellerProductsCallCount);
     }
 }
