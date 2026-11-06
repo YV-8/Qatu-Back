@@ -472,6 +472,12 @@ public sealed class ProductServiceTests
                 CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
+        public Task<SellerDashboardSnapshot?> GetDashboardByUserAsync(
+            string externalIdentityId,
+            int lowStockThreshold,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public Product? ProductForSeller { get; set; }
         public int SaveChangesCallCount { get; private set; }
 

@@ -1,7 +1,11 @@
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics;
 using System.Text.Json.Serialization;
 using qatu_Backend.Api.Security;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 using qatu_Backend.Bussiness.Dtos;
 using qatu_Backend.Bussiness.Interfaces;
 using qatu_Backend.Bussiness.Services;
@@ -11,6 +15,7 @@ using qatu_Backend.Domain.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+const string SupabaseBearerScheme = "SupabaseJwt";
 
 builder.Services.AddSingleton<ICurrentSellerProvider, SeededSellerProvider>();
 builder.Services.AddControllers(options =>
@@ -21,10 +26,82 @@ builder.Services.AddControllers(options =>
 {
     options.JsonSerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
 });
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer((document, _, _) =>
+    {
+        document.Components ??= new OpenApiComponents();
+        document.Components.SecuritySchemes ??=
+            new Dictionary<string, IOpenApiSecurityScheme>();
+        document.Components.SecuritySchemes[SupabaseBearerScheme] =
+            new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                In = ParameterLocation.Header,
+                Description = "Supabase access token (HS256 JWT)."
+            };
+
+        if (document.Paths is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        foreach (var path in document.Paths)
+        {
+            if (!path.Key.StartsWith("/api/v1/seller", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            foreach (var operation in path.Value.Operations?.Values
+                ?? Enumerable.Empty<OpenApiOperation>())
+            {
+                operation.Security =
+                [
+                    new OpenApiSecurityRequirement
+                    {
+                        [
+                            new OpenApiSecuritySchemeReference(
+                                SupabaseBearerScheme, document)
+                        ] = new List<string>()
+                    }
+                ];
+            }
+        }
+
+        return Task.CompletedTask;
+    });
+});
+
+var authConfiguration = builder.Configuration.GetSection("Auth");
+var jwtSecret = authConfiguration["JwtSecret"];
+
+if (string.IsNullOrWhiteSpace(jwtSecret))
+{
+    throw new InvalidOperationException(
+        "Auth:JwtSecret must be configured to validate Supabase access tokens.");
+}
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidIssuer = authConfiguration["Issuer"],
+            ValidAudience = authConfiguration["Audience"],
+            IssuerSigningKey = new SymmetricSecurityKey(
+                Encoding.UTF8.GetBytes(jwtSecret)),
+            ClockSkew = TimeSpan.Zero
+        };
+    });
+
+builder.Services.AddAuthorization();
 
 builder.Services.AddScoped<IProductRepository, ProductRepository>();
 builder.Services.AddScoped<IProductService, ProductService>();
+builder.Services.AddScoped<ISellerDashboardService, SellerDashboardService>();
 builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
@@ -102,6 +179,8 @@ if (!app.Environment.IsDevelopment())
 {
     app.UseHttpsRedirection();
 }
+
+app.UseAuthentication();
 
 app.UseAuthorization();
 

@@ -31,6 +31,11 @@ public interface IProductRepository : IRepository<Product, int>
         ProductStatus? status = null,
         CancellationToken cancellationToken = default);
 
+    Task<SellerDashboardSnapshot?> GetDashboardByUserAsync(
+        string externalIdentityId,
+        int lowStockThreshold,
+        CancellationToken cancellationToken = default);
+
     Task<(IReadOnlyCollection<Product> Items, int TotalCount)> GetByCategoryAsync(
         int categoryId,
         int page,
