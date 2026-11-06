@@ -274,17 +274,34 @@ public sealed class ProductService : IProductService
                 });
             }
 
-            product.Images.Clear();
-            foreach (var image in request.Images
+            var images = request.Images
                 .Where(i => !string.IsNullOrWhiteSpace(i.Url))
-                .OrderBy(i => i.DisplayOrder))
+                .OrderBy(i => i.DisplayOrder)
+                .ToList();
+
+            if (images.Select(i => i.DisplayOrder).Distinct().Count() != images.Count)
             {
-                product.Images.Add(new ProductImage
+                throw new IncompleteProductException(new[]
                 {
-                    ProductImageId = Guid.NewGuid(),
-                    Url = image.Url!.Trim(),
-                    DisplayOrder = image.DisplayOrder
+                    new ValidationErrorDetailDto("images", "Image displayOrder values must be unique.")
                 });
+            }
+
+            var orders = images.Select(i => i.DisplayOrder).ToHashSet();
+            foreach (var existing in product.Images.Where(i => !orders.Contains(i.DisplayOrder)).ToList())
+                product.Images.Remove(existing);
+
+            foreach (var image in images)
+            {
+                var existing = product.Images.FirstOrDefault(i => i.DisplayOrder == image.DisplayOrder);
+                if (existing is not null)
+                    existing.Url = image.Url!.Trim();
+                else
+                    product.Images.Add(new ProductImage
+                    {
+                        Url = image.Url!.Trim(),
+                        DisplayOrder = image.DisplayOrder
+                    });
             }
         }
     }
