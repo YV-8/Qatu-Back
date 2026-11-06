@@ -72,4 +72,79 @@ public sealed class SellerProductsController : ControllerBase
             return ToError(ex);
         }
     }
+
+    [HttpPut("{productId:int}")]
+    [ProducesResponseType(typeof(ProductUpdateResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<ProductUpdateResponseDto>> UpdateProductInfo(
+        int productId,
+        [FromBody] UpdateProductInfoRequestDto request,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var result = await _productService.UpdateProductInfoAsync(
+                productId,
+                request,
+                cancellationToken);
+            return Ok(result);
+        }
+        catch (SellerUnavailableException ex)
+        {
+            if (ex.Code == "PRODUCT_NOT_FOUND")
+            {
+                return ProductNotFound(productId);
+            }
+            return StatusCode(StatusCodes.Status403Forbidden,
+                new ApiErrorDto(Code: ex.Code, Message: ex.Message));
+        }
+        catch (Exception ex) when (ex is IncompleteProductException)
+        {
+            return ToError(ex);
+        }
+    }
+
+    [HttpPatch("{productId:int}/status")]
+    [ProducesResponseType(typeof(ProductUpdateResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<ProductUpdateResponseDto>> UpdateProductStatus(
+        int productId,
+        [FromBody] UpdateProductStatusRequestDto request,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var result = await _productService.UpdateProductStatusAsync(
+                productId,
+                request,
+                cancellationToken);
+            return Ok(result);
+        }
+        catch (ProductStatusConflictException ex)
+        {
+            if (ex.Code == "INVALID_STATUS")
+            {
+                return InvalidStatus();
+            }
+            return Conflict(new ApiErrorDto(Code: ex.Code, Message: ex.Message));
+        }
+        catch (SellerUnavailableException ex)
+        {
+            if (ex.Code == "PRODUCT_NOT_FOUND")
+            {
+                return ProductNotFound(productId);
+            }
+            return StatusCode(StatusCodes.Status403Forbidden,
+                new ApiErrorDto(Code: ex.Code, Message: ex.Message));
+        }
+        catch (Exception ex) when (ex is IncompleteProductException)
+        {
+            return ToError(ex);
+        }
+    }
 }

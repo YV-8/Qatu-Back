@@ -281,4 +281,124 @@ public sealed class ProductService : IProductService
         }
     }
 
+    public async Task<ProductUpdateResponseDto> UpdateProductInfoAsync(
+        int productId,
+        UpdateProductInfoRequestDto request,
+        CancellationToken cancellationToken = default)
+    {
+        var seller = await ResolveSellerAsync(cancellationToken);
+        var product = await _productRepository.GetByIdDetailsSellerAsync(
+            productId,
+            cancellationToken);
+
+        if (product is null || product.SellerId != seller.SellerId)
+        {
+            throw new SellerUnavailableException(
+                "PRODUCT_NOT_FOUND",
+                "Product not found or does not belong to this seller.");
+        }
+
+        var dto = new PublishProductRequestDto
+        {
+            Name = request.Name,
+            Description = request.Description,
+            Price = request.Price,
+            StockQuantity = request.StockQuantity,
+            CategoryIds = request.CategoryIds,
+            Images = request.Images
+        };
+
+        await ApplyChangesAsync(product, dto, cancellationToken);
+
+        try
+        {
+            ProductValidator.ValidateForPublish(product);
+            if (product.Status == ProductStatus.Draft)
+            {
+                product.Status = ProductStatus.Published;
+            }
+        }
+        catch (IncompleteProductException)
+        {
+            ProductValidator.ValidateForDraft(product);
+            product.Status = ProductStatus.Draft;
+        }
+
+        product.UpdatedAt = DateTime.UtcNow;
+        await _productRepository.SaveChangesAsync(cancellationToken);
+
+        return new ProductUpdateResponseDto
+        {
+            ProductId = product.ProductId,
+            Message = $"Product updated successfully. Status: {ProductLifecycle.ToApiName(product.Status)}",
+            UpdatedAt = product.UpdatedAt.Value
+        };
+    }
+
+    public async Task<ProductUpdateResponseDto> UpdateProductStatusAsync(
+        int productId,
+        UpdateProductStatusRequestDto request,
+        CancellationToken cancellationToken = default)
+    {
+        if (!ProductStatusParser.TryParse(request.Status, out var newStatus))
+        {
+            throw new ProductStatusConflictException(
+                "INVALID_STATUS",
+                "Status must be one of: draft, published, withdrawn, archived.");
+        }
+
+        var seller = await ResolveSellerAsync(cancellationToken);
+        var product = await _productRepository.GetByIdDetailsSellerAsync(
+            productId,
+            cancellationToken);
+
+        if (product is null || product.SellerId != seller.SellerId)
+        {
+            throw new SellerUnavailableException(
+                "PRODUCT_NOT_FOUND",
+                "Product not found or does not belong to this seller.");
+        }
+
+        if (product.Status == newStatus)
+        {
+            return new ProductUpdateResponseDto
+            {
+                ProductId = product.ProductId,
+                Message = $"Product status is already {ProductLifecycle.ToApiName(newStatus)}.",
+                UpdatedAt = product.UpdatedAt ?? product.CreatedAt
+            };
+        }
+
+        if (newStatus == ProductStatus.Published)
+        {
+            ProductValidator.ValidateForPublish(product);
+            product.Status = ProductStatus.Published;
+        }
+        else if (newStatus == ProductStatus.Draft)
+        {
+            ProductValidator.ValidateForDraft(product);
+            product.Status = ProductStatus.Draft;
+        }
+        else if (ProductLifecycle.CanTransition(product.Status, newStatus))
+        {
+            product.Status = newStatus;
+        }
+        else
+        {
+            throw new ProductStatusConflictException(
+                "INVALID_TRANSITION",
+                $"Cannot transition from {ProductLifecycle.ToApiName(product.Status)} to {ProductLifecycle.ToApiName(newStatus)}.");
+        }
+
+        product.UpdatedAt = DateTime.UtcNow;
+        await _productRepository.SaveChangesAsync(cancellationToken);
+
+        return new ProductUpdateResponseDto
+        {
+            ProductId = product.ProductId,
+            Message = $"Product status updated to {ProductLifecycle.ToApiName(product.Status)}.",
+            UpdatedAt = product.UpdatedAt.Value
+        };
+    }
+
 }
