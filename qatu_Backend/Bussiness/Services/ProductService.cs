@@ -218,6 +218,7 @@ public sealed class ProductService : IProductService
         }
         catch (IncompleteProductException)
         {
+            ProductValidator.ValidateForDraft(product);
             product.Status = ProductStatus.Draft;
         }
 
@@ -239,7 +240,7 @@ public sealed class ProductService : IProductService
     private async Task ApplyChangesAsync(
     Product product, PublishProductRequestDto request, CancellationToken ct)
     {
-        if (!string.IsNullOrWhiteSpace(request.Name))
+        if (request.Name is not null)
             product.Name = request.Name.Trim();
 
         if (request.Description is not null)
@@ -251,7 +252,7 @@ public sealed class ProductService : IProductService
         if (request.StockQuantity.HasValue)
             product.StockQuantity = request.StockQuantity.Value;
 
-        if (request.CategoryIds is { Count: > 0 })
+        if (request.CategoryIds is not null)
         {
             var categories = await _productRepository.GetOrCreateCategoriesAsync(
                 request.CategoryIds,
