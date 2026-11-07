@@ -4,9 +4,7 @@ namespace qatu_Backend.Bussiness.Interfaces;
 
 public interface IProductService
 {
-    Task<PagedResultDto<ProductListItemDto>> GetPagedAsync(
-        ProductListRequestDto request,
-        CancellationToken cancellationToken = default);
+    IQueryable<ProductListItemDto> GetPublishedProducts();
 
     Task<ProductDetailsDto?> GetDetailsAsync(
         int productId,
@@ -15,8 +13,8 @@ public interface IProductService
     Task<ProductStatusResponseDto> CreateAsync(
         PublishProductRequestDto request, CancellationToken cancellationToken = default);
     
-    Task<IReadOnlyCollection<SellerProductListItemDto>> GetSellerProductsAsync(
-        ProductStatus? status, CancellationToken cancellationToken = default);
+    Task<IQueryable<SellerProductListItemDto>> GetSellerProductsAsync(
+        CancellationToken cancellationToken = default);
 
     Task<ProductUpdateResponseDto> UpdateProductInfoAsync(
         int productId,

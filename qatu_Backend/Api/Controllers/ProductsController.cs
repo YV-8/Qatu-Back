@@ -1,13 +1,16 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OData.Query;
+using Microsoft.AspNetCore.OData.Routing.Attributes;
+using Microsoft.AspNetCore.OData.Routing.Controllers;
 using qatu_Backend.Bussiness.Dtos;
 using qatu_Backend.Bussiness.Interfaces;
-using qatu_Backend.Bussiness.Services;
 
 namespace qatu_Backend.Api.Controllers;
 
 [ApiController]
-[Route("api/v1/products")]
-public sealed class ProductsController : ControllerBase
+[ODataRouteComponent("api/v1")]
+[Route("api/v1/Products")]
+public sealed class ProductsController : ODataController
 {
     private readonly IProductService _productService;
 
@@ -16,30 +19,13 @@ public sealed class ProductsController : ControllerBase
         _productService = productService;
     }
 
+    [EnableQuery]
     [HttpGet]
-    [ProducesResponseType(
-    typeof(PagedResultDto<ProductListItemDto>),
-    StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult<PagedResultDto<ProductListItemDto>>> GetPaged(
-    [FromQuery] ProductListRequestDto request,
-    CancellationToken cancellationToken)
-    {
-        try
-        {
-            var result = await _productService.GetPagedAsync(
-                request,
-                cancellationToken);
+    [ProducesResponseType(typeof(IQueryable<ProductListItemDto>), StatusCodes.Status200OK)]
+    public IQueryable<ProductListItemDto> Get() =>
+        _productService.GetPublishedProducts();
 
-            return Ok(result);
-        }
-        catch (ProductFilterException ex)
-        {
-            return BadRequest(new ApiErrorDto(ex.Code, ex.Message));
-        }
-    }
-
-    [HttpGet("{productId:int}")]
+    [HttpGet("/api/v1/products/{productId:int}")]
     [ProducesResponseType(typeof(ProductDetailsDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ProductDetailsDto>> GetDetails(

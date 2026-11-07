@@ -1,11 +1,13 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.OData;
 using Microsoft.AspNetCore.Diagnostics;
 using System.Text.Json.Serialization;
 using qatu_Backend.Api.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi;
+using Microsoft.OData.ModelBuilder;
+using qatu_Backend.Api;
 using qatu_Backend.Bussiness.Dtos;
 using qatu_Backend.Bussiness.Interfaces;
 using qatu_Backend.Bussiness.Services;
@@ -15,64 +17,32 @@ using qatu_Backend.Domain.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-const string SupabaseBearerScheme = "SupabaseJwt";
+
+var odataModelBuilder = new ODataConventionModelBuilder();
+odataModelBuilder.ComplexType<CategoryDto>();
+var productsEntitySet = odataModelBuilder.EntitySet<ProductListItemDto>("Products");
+productsEntitySet.EntityType.HasKey(product => product.ProductId);
+var odataModel = odataModelBuilder.GetEdmModel();
+var sellerODataModelBuilder = new ODataConventionModelBuilder();
+sellerODataModelBuilder.ComplexType<CategoryDto>();
+sellerODataModelBuilder.EntitySet<SellerProductListItemDto>("Products")
+    .EntityType.HasKey(product => product.ProductId);
+var sellerODataModel = sellerODataModelBuilder.GetEdmModel();
 
 builder.Services.AddSingleton<ICurrentSellerProvider, SeededSellerProvider>();
-builder.Services.AddControllers(options =>
+builder.Services.AddControllers().AddOData(options =>
 {
-    options.Filters.Add(
-        new Microsoft.AspNetCore.Mvc.ProducesAttribute("application/json"));
-}).AddJsonOptions(options =>
-{
-    options.JsonSerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
+    options
+        .Select()
+        .Filter()
+        .OrderBy()
+        .Count()
+        .SetMaxTop(ODataOpenApiTransformer.MaxTop)
+        .AddRouteComponents("api/v1/seller", sellerODataModel)
+        .AddRouteComponents("api/v1", odataModel);
 });
-builder.Services.AddOpenApi(options =>
-{
-    options.AddDocumentTransformer((document, _, _) =>
-    {
-        document.Components ??= new OpenApiComponents();
-        document.Components.SecuritySchemes ??=
-            new Dictionary<string, IOpenApiSecurityScheme>();
-        document.Components.SecuritySchemes[SupabaseBearerScheme] =
-            new OpenApiSecurityScheme
-            {
-                Type = SecuritySchemeType.Http,
-                Scheme = "bearer",
-                In = ParameterLocation.Header,
-                Description = "Supabase access token (HS256 JWT)."
-            };
 
-        if (document.Paths is null)
-        {
-            return Task.CompletedTask;
-        }
-
-        foreach (var path in document.Paths)
-        {
-            if (!path.Key.StartsWith("/api/v1/seller", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            foreach (var operation in path.Value.Operations?.Values
-                ?? Enumerable.Empty<OpenApiOperation>())
-            {
-                operation.Security =
-                [
-                    new OpenApiSecurityRequirement
-                    {
-                        [
-                            new OpenApiSecuritySchemeReference(
-                                SupabaseBearerScheme, document)
-                        ] = new List<string>()
-                    }
-                ];
-            }
-        }
-
-        return Task.CompletedTask;
-    });
-});
+builder.Services.AddOpenApi(OpenApiConfiguration.Configure);
 
 var authConfiguration = builder.Configuration.GetSection("Auth");
 var jwtSecret = authConfiguration["JwtSecret"];

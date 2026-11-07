@@ -56,11 +56,9 @@ public sealed class ProductRepositoryVisibilityTests
         var id = AddProduct(context, status, SellerStatus.Approved, 1);
         var repository = new ProductRepository(context);
 
-        var (items, total) = await repository.GetPagedAsync(
-            1, 10, null, null, ProductStatus.Published);
+        var items = await repository.GetPublishedProducts().ToListAsync();
 
         Assert.Empty(items);
-        Assert.Equal(0, total);
         Assert.Null(await repository.GetDetailsAsync(id));
     }
 
@@ -75,11 +73,9 @@ public sealed class ProductRepositoryVisibilityTests
         var id = AddProduct(context, ProductStatus.Published, sellerStatus, 1);
         var repository = new ProductRepository(context);
 
-        var (items, total) = await repository.GetPagedAsync(
-            1, 10, null, null, ProductStatus.Published);
+        var items = await repository.GetPublishedProducts().ToListAsync();
 
         Assert.Empty(items);
-        Assert.Equal(0, total);
         Assert.Null(await repository.GetDetailsAsync(id));
     }
 
@@ -93,10 +89,8 @@ public sealed class ProductRepositoryVisibilityTests
         AddProduct(context, ProductStatus.Published, SellerStatus.Suspended, 3);
         var repository = new ProductRepository(context);
 
-        var (items, total) = await repository.GetPagedAsync(
-            1, 10, null, null, ProductStatus.Published);
+        var items = await repository.GetPublishedProducts().ToListAsync();
 
-        Assert.Equal(1, total);
         Assert.Equal(id, Assert.Single(items).ProductId);
         Assert.NotNull(await repository.GetDetailsAsync(id));
     }
@@ -110,7 +104,7 @@ public sealed class ProductRepositoryVisibilityTests
         var sellerId = context.Products.First().SellerId;
         var repository = new ProductRepository(context);
 
-        var products = await repository.GetBySellerAsync(sellerId);
+        var products = await repository.GetBySeller(sellerId).ToListAsync();
 
         Assert.Single(products);
         Assert.Equal(ProductStatus.Draft, products.First().Status);
