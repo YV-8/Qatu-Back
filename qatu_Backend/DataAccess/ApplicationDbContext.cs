@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using qatu_Backend.Domain.Entities;
+using qatu_Backend.Domain.Enums;
 
 namespace qatu_Backend.DataAccess.Repositories;
 
@@ -16,6 +17,9 @@ public class ApplicationDbContext : DbContext
     public DbSet<ProductRating> ProductRatings { get; set; }
     public DbSet<User> Users { get; set; }
     public DbSet<SellerProfile> SellerProfiles { get; set; }
+    public DbSet<SellerRequest> SellerRequests { get; set; }
+    public DbSet<Order> Orders { get; set; }
+    public DbSet<OrderItem> OrderItems { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -109,6 +113,9 @@ public class ApplicationDbContext : DbContext
             entity.Property(e => e.Rating)
                 .IsRequired();
 
+            entity.Property(e => e.Comment)
+                .HasMaxLength(1000);
+
             entity.Property(e => e.CreatedAt)
                 .IsRequired();
 
@@ -123,6 +130,7 @@ public class ApplicationDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasIndex(e => new { e.UserId, e.ProductId })
+                .HasDatabaseName("UX_ProductRatings_User_Product")
                 .IsUnique();
 
             entity.HasIndex(e => e.ProductId);
@@ -149,6 +157,12 @@ public class ApplicationDbContext : DbContext
 
             entity.Property(e => e.AvatarUrl)
                 .HasMaxLength(2048);
+
+            entity.Property(e => e.Role)
+                .HasConversion<int>()
+                .HasDefaultValue(UserRole.Buyer)
+                .HasSentinel((UserRole)0)
+                .IsRequired();
         });
 
         modelBuilder.Entity<SellerProfile>(entity =>
@@ -172,6 +186,113 @@ public class ApplicationDbContext : DbContext
                 .WithOne(e => e.SellerProfile)
                 .HasForeignKey<SellerProfile>(e => e.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<SellerRequest>(entity =>
+        {
+            entity.ToTable("SellerRequests");
+            entity.HasKey(e => e.SellerRequestId);
+
+            entity.Property(e => e.Description)
+                .IsRequired()
+                .HasMaxLength(1000);
+
+            entity.Property(e => e.Status)
+                .HasConversion<int>()
+                .HasDefaultValue(SellerRequestStatus.Pending)
+                .HasSentinel((SellerRequestStatus)0)
+                .IsRequired();
+
+            entity.Property(e => e.ReviewNote)
+                .HasMaxLength(500);
+
+            entity.Property(e => e.CreatedAt)
+                .IsRequired();
+
+            entity.HasOne(e => e.User)
+                .WithMany(e => e.SellerRequests)
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.ReviewedByUser)
+                .WithMany()
+                .HasForeignKey(e => e.ReviewedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(e => e.UserId)
+                .HasDatabaseName("UX_SellerRequests_UserId_Pending")
+                .HasFilter("\"Status\" = 1")
+                .IsUnique();
+        });
+
+        modelBuilder.Entity<Order>(entity =>
+        {
+            entity.ToTable("Orders", table =>
+                table.HasCheckConstraint(
+                    "CK_Orders_TotalAmount",
+                    "\"TotalAmount\" >= 0"));
+
+            entity.HasKey(e => e.OrderId);
+
+            entity.Property(e => e.Status)
+                .HasConversion<int>()
+                .HasDefaultValue(OrderStatus.Paid)
+                .HasSentinel((OrderStatus)0)
+                .IsRequired();
+
+            entity.Property(e => e.TotalAmount)
+                .HasPrecision(12, 2)
+                .IsRequired();
+
+            entity.Property(e => e.CreatedAt)
+                .IsRequired();
+
+            entity.Property(e => e.UpdatedAt)
+                .IsRequired();
+
+            entity.HasOne(e => e.Buyer)
+                .WithMany(e => e.Orders)
+                .HasForeignKey(e => e.BuyerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(e => e.BuyerId)
+                .HasDatabaseName("IX_Orders_BuyerId");
+        });
+
+        modelBuilder.Entity<OrderItem>(entity =>
+        {
+            entity.ToTable("OrderItems", table =>
+            {
+                table.HasCheckConstraint("CK_OrderItems_Quantity", "\"Quantity\" > 0");
+                table.HasCheckConstraint("CK_OrderItems_UnitPrice", "\"UnitPrice\" >= 0");
+            });
+
+            entity.HasKey(e => e.OrderItemId);
+
+            entity.Property(e => e.Quantity)
+                .IsRequired();
+
+            entity.Property(e => e.UnitPrice)
+                .HasPrecision(12, 2)
+                .IsRequired();
+
+            entity.HasOne(e => e.Order)
+                .WithMany(e => e.Items)
+                .HasForeignKey(e => e.OrderId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Product)
+                .WithMany()
+                .HasForeignKey(e => e.ProductId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Seller)
+                .WithMany()
+                .HasForeignKey(e => e.SellerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(e => e.ProductId)
+                .HasDatabaseName("IX_OrderItems_ProductId");
         });
     }
 }

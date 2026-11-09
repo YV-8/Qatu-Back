@@ -54,6 +54,7 @@ public static class DatabaseSeeder
                 ExternalIdentityId = "seed-seller-qatu",
                 DisplayName = "Artesanías y Novedades Qatu",
                 PhoneNumber = "+591 70000001",
+                Role = UserRole.Seller,
                 IsActive = true
             });
         }
