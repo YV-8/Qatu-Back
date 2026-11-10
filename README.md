@@ -80,8 +80,37 @@ cd qatu_bakend
 
 ### Database setup
 
-The repository includes a `docker-compose.yml` file with the PostgreSQL
-development database (`postgres:17-alpine`). From the repository root, start it with:
+For the full Spanish step-by-step team guide (Wiki), see [`docs/supabase-and-postgres-guide.md`](docs/supabase-and-postgres-guide.md).
+
+#### Option 1 — Supabase (Recommended team shared database)
+
+We use **Supabase** as the shared PostgreSQL database for the team so that Frontend, Backend, and QA work with the same data and Supabase Auth users.
+
+Configure your local `.NET User Secrets` once (never commit real passwords to `appsettings*.json`):
+
+```bash
+cd qatu_Backend
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=aws-1-sa-east-1.pooler.supabase.com;Port=5432;Database=postgres;Username=postgres.rcjretsknidikqqwmjai;Password=<YOUR_SUPABASE_PASSWORD>;SSL Mode=Require;Trust Server Certificate=true"
+```
+
+Verify your active user secrets:
+
+```bash
+dotnet user-secrets list
+```
+
+Apply pending EF Core migrations manually if needed (or simply run the API with `dotnet run`, which runs `MigrateAsync()` automatically in `Development`):
+
+```bash
+dotnet ef database update
+```
+
+---
+
+#### Option 2 — Local PostgreSQL (Docker fallback / offline testing)
+
+The repository also includes a `docker-compose.yml` file with a local PostgreSQL
+development database (`postgres:17-alpine`) for offline work or isolated migration tests. From the repository root, start it with:
 
 ```bash
 docker compose up -d
@@ -97,8 +126,22 @@ The container exposes PostgreSQL using the following development values:
 | Username | `test`             |
 | Password | `test123`          |
 
-These values match the `DefaultConnection` configured in
+These values match the fallback `DefaultConnection` configured in
 `qatu_Backend/appsettings.Development.json`.
+
+To switch from Supabase back to local Docker PostgreSQL, remove the `DefaultConnection` user secret:
+
+```bash
+cd qatu_Backend
+dotnet user-secrets remove "ConnectionStrings:DefaultConnection"
+```
+
+Or run a single command against local Docker without removing your Supabase user secret:
+
+```bash
+cd qatu_Backend
+ConnectionStrings__DefaultConnection="Host=localhost;Port=5432;Database=qatu_curitas_db;Username=test;Password=test123" dotnet ef database update
+```
 
 To confirm that the container is running:
 
@@ -106,15 +149,10 @@ To confirm that the container is running:
 docker compose ps
 ```
 
-If PostgreSQL is installed locally instead, create the database and user
-with the same values, or replace `DefaultConnection` with your local configuration.
-
-> **Note:** there is no manual database migration step. The EF Core packages are
-> project dependencies installed by `dotnet restore`, so the `dotnet-ef` global
-> tool is not required. When the API starts in the `Development` environment it
+> **Note:** there is no manual database migration step required when starting the server. The EF Core packages are
+> project dependencies installed by `dotnet restore`. When the API starts in the `Development` environment it
 > automatically applies pending migrations, creates the `unaccent` extension used
-> by the product search, and loads the seed data. A separate
-> `dotnet ef database update` command is therefore not needed.
+> by the product search, and loads the seed data.
 
 ### Run the API
 

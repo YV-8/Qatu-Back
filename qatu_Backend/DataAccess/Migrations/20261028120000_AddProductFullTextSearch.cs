@@ -10,13 +10,14 @@ namespace qatu_Backend.DataAccess.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.Sql("CREATE EXTENSION IF NOT EXISTS unaccent;");
+            migrationBuilder.Sql("CREATE SCHEMA IF NOT EXISTS extensions;");
+            migrationBuilder.Sql("CREATE EXTENSION IF NOT EXISTS unaccent WITH SCHEMA extensions;");
 
             migrationBuilder.Sql("""
                 CREATE OR REPLACE FUNCTION public.f_unaccent(text)
                     RETURNS text AS
                 $func$
-                SELECT public.unaccent('public.unaccent', $1)
+                SELECT extensions.unaccent('extensions.unaccent', $1)
                 $func$  LANGUAGE sql IMMUTABLE PARALLEL SAFE;
             """);
 

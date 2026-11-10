@@ -19,6 +19,15 @@ public static class DatabaseSeeder
     private static readonly Guid BuyerTwoId =
         Guid.Parse("10000000-0000-0000-0000-000000000003");
 
+    private static readonly Guid AdminUserId =
+        Guid.Parse("10000000-0000-0000-0000-000000000004");
+
+    private static readonly Guid SecondSellerUserId =
+        Guid.Parse("10000000-0000-0000-0000-000000000005");
+
+    internal static readonly Guid SecondSellerProfileId =
+        Guid.Parse("20000000-0000-0000-0000-000000000002");
+
     public static async Task SeedAsync(
         ApplicationDbContext context,
         CancellationToken cancellationToken = default)
@@ -34,52 +43,73 @@ public static class DatabaseSeeder
         ApplicationDbContext context,
         CancellationToken cancellationToken)
     {
-        var externalIds = new[]
+        var seedUsers = new[]
         {
-            "seed-seller-qatu",
-            "seed-buyer-ana",
-            "seed-buyer-luis"
-        };
-
-        var existingExternalIds = await context.Users
-            .Where(user => externalIds.Contains(user.ExternalIdentityId))
-            .Select(user => user.ExternalIdentityId)
-            .ToListAsync(cancellationToken);
-
-        if (!existingExternalIds.Contains("seed-seller-qatu"))
-        {
-            context.Users.Add(new User
+            new User
             {
                 UserId = SellerUserId,
                 ExternalIdentityId = "seed-seller-qatu",
                 DisplayName = "Artesanías y Novedades Qatu",
                 PhoneNumber = "+591 70000001",
+                Role = UserRole.Seller,
                 IsActive = true
-            });
-        }
-
-        if (!existingExternalIds.Contains("seed-buyer-ana"))
-        {
-            context.Users.Add(new User
+            },
+            new User
             {
                 UserId = BuyerOneId,
                 ExternalIdentityId = "seed-buyer-ana",
                 DisplayName = "Ana Flores",
                 PhoneNumber = "+591 70000002",
+                Role = UserRole.Buyer,
                 IsActive = true
-            });
-        }
-
-        if (!existingExternalIds.Contains("seed-buyer-luis"))
-        {
-            context.Users.Add(new User
+            },
+            new User
             {
                 UserId = BuyerTwoId,
                 ExternalIdentityId = "seed-buyer-luis",
                 DisplayName = "Luis Quispe",
                 PhoneNumber = "+591 70000003",
+                Role = UserRole.Buyer,
                 IsActive = true
-            });
+            },
+            new User
+            {
+                UserId = AdminUserId,
+                ExternalIdentityId = "seed-admin-qatu",
+                DisplayName = "Admin Qatu",
+                PhoneNumber = "+591 70000004",
+                Role = UserRole.Admin,
+                IsActive = true
+            },
+            new User
+            {
+                UserId = SecondSellerUserId,
+                ExternalIdentityId = "seed-seller-andes",
+                DisplayName = "Sabores y Arte de los Andes",
+                PhoneNumber = "+591 70000005",
+                Role = UserRole.Seller,
+                IsActive = true
+            }
+        };
+
+        var externalIds = seedUsers
+            .Select(user => user.ExternalIdentityId)
+            .ToArray();
+
+        var existingUsers = await context.Users
+            .Where(user => externalIds.Contains(user.ExternalIdentityId))
+            .ToDictionaryAsync(user => user.ExternalIdentityId, cancellationToken);
+
+        foreach (var seedUser in seedUsers)
+        {
+            if (!existingUsers.TryGetValue(seedUser.ExternalIdentityId, out var existingUser))
+            {
+                context.Users.Add(seedUser);
+            }
+            else if (existingUser.Role != seedUser.Role)
+            {
+                existingUser.Role = seedUser.Role;
+            }
         }
 
         await context.SaveChangesAsync(cancellationToken);
@@ -89,23 +119,34 @@ public static class DatabaseSeeder
         ApplicationDbContext context,
         CancellationToken cancellationToken)
     {
-        var exists = await context.SellerProfiles
-            .AnyAsync(
-                seller => seller.UserId == SellerUserId,
-                cancellationToken);
+        var existingSellerUserIds = await context.SellerProfiles
+            .Where(seller =>
+                seller.UserId == SellerUserId ||
+                seller.UserId == SecondSellerUserId)
+            .Select(seller => seller.UserId)
+            .ToListAsync(cancellationToken);
 
-        if (exists)
+        if (!existingSellerUserIds.Contains(SellerUserId))
         {
-            return;
+            context.SellerProfiles.Add(new SellerProfile
+            {
+                SellerId = SellerProfileId,
+                UserId = SellerUserId,
+                Description = "Fusión de productos tradicionales bolivianos, alimentos naturales y tecnología moderna.",
+                Status = SellerStatus.Approved
+            });
         }
 
-        context.SellerProfiles.Add(new SellerProfile
+        if (!existingSellerUserIds.Contains(SecondSellerUserId))
         {
-            SellerId = SellerProfileId,
-            UserId = SellerUserId,
-            Description = "Fusión de productos tradicionales bolivianos, alimentos naturales y tecnología moderna.",
-            Status = SellerStatus.Approved
-        });
+            context.SellerProfiles.Add(new SellerProfile
+            {
+                SellerId = SecondSellerProfileId,
+                UserId = SecondSellerUserId,
+                Description = "Especialistas en tecnología andina, alimentos regionales y música folklórica boliviana.",
+                Status = SellerStatus.Approved
+            });
+        }
 
         await context.SaveChangesAsync(cancellationToken);
     }
@@ -157,15 +198,24 @@ public static class DatabaseSeeder
             .Select(product => product.Name)
             .ToArray();
 
-        var existingNames = await context.Products
+        var existingProducts = await context.Products
             .Where(product =>
-                product.SellerId == SellerProfileId &&
+                (product.SellerId == SellerProfileId ||
+                 product.SellerId == SecondSellerProfileId) &&
                 productNames.Contains(product.Name))
-            .Select(product => product.Name)
-            .ToListAsync(cancellationToken);
+            .ToDictionaryAsync(product => product.Name, cancellationToken);
 
-        context.Products.AddRange(
-            products.Where(product => !existingNames.Contains(product.Name)));
+        foreach (var seedProduct in products)
+        {
+            if (!existingProducts.TryGetValue(seedProduct.Name, out var existingProduct))
+            {
+                context.Products.Add(seedProduct);
+            }
+            else if (existingProduct.SellerId != seedProduct.SellerId)
+            {
+                existingProduct.SellerId = seedProduct.SellerId;
+            }
+        }
 
         await context.SaveChangesAsync(cancellationToken);
     }
@@ -175,6 +225,7 @@ public static class DatabaseSeeder
     {
         return
         [
+            // --- VENDEDOR 1: Artesanías y Novedades Qatu (Productos 1 al 7) ---
             // 1. Tradicional - Alimentos
             new Product
             {
@@ -321,14 +372,16 @@ public static class DatabaseSeeder
                         1)
                 ]
             },
-            // 8. Tecnología 
+
+            // --- VENDEDOR 2: Sabores y Arte de los Andes (Productos 8 al 14) ---
+            // 8. Tecnología
             new Product
             {
                 Name = "Smartwatch 'Inti' Deportivo",
                 Description = "Reloj inteligente con monitor de ritmo cardíaco y oxígeno, carátulas con arte andino personalizables.",
                 Price = 280.00m,
                 StockQuantity = 15,
-                SellerId = SellerProfileId,
+                SellerId = SecondSellerProfileId,
                 Status = ProductStatus.Published,
                 Categories = [categories["Tecnología"]],
                 Images =
@@ -346,7 +399,7 @@ public static class DatabaseSeeder
                 Description = "Auriculares Bluetooth 5.3 con cancelación de ruido pasiva y excelente calidad de bajos.",
                 Price = 165.00m,
                 StockQuantity = 25,
-                SellerId = SellerProfileId,
+                SellerId = SecondSellerProfileId,
                 Status = ProductStatus.Published,
                 Categories = [categories["Tecnología"]],
                 Images =
@@ -364,7 +417,7 @@ public static class DatabaseSeeder
                 Description = "Sal de roca natural extraída del sur de Bolivia, ideal para parrilladas.",
                 Price = 25.00m,
                 StockQuantity = 40,
-                SellerId = SellerProfileId,
+                SellerId = SecondSellerProfileId,
                 Status = ProductStatus.Published,
                 Categories = [categories["Alimentos"]],
                 Images =
@@ -382,7 +435,7 @@ public static class DatabaseSeeder
                 Description = "Poncho de alta calidad tejido a mano, originario de la cultura Yampara.",
                 Price = 350.00m,
                 StockQuantity = 4,
-                SellerId = SellerProfileId,
+                SellerId = SecondSellerProfileId,
                 Status = ProductStatus.Published,
                 Categories =
                 [
@@ -404,7 +457,7 @@ public static class DatabaseSeeder
                 Description = "Teclado mecánico switches red, con diseño y paleta de colores inspirada en la bandera Wiphala.",
                 Price = 410.00m,
                 StockQuantity = 10,
-                SellerId = SellerProfileId,
+                SellerId = SecondSellerProfileId,
                 Status = ProductStatus.Published,
                 Categories = [categories["Tecnología"]],
                 Images =
@@ -422,7 +475,7 @@ public static class DatabaseSeeder
                 Description = "Miel 100% pura y orgánica, extraída artesanalmente del Chaco chuquisaqueño.",
                 Price = 45.00m,
                 StockQuantity = 30,
-                SellerId = SellerProfileId,
+                SellerId = SecondSellerProfileId,
                 Status = ProductStatus.Published,
                 Categories = [categories["Alimentos"]],
                 Images =
@@ -440,7 +493,7 @@ public static class DatabaseSeeder
                 Description = "Instrumento de viento andino (Siku), afinado en Mi menor.",
                 Price = 85.00m,
                 StockQuantity = 12,
-                SellerId = SellerProfileId,
+                SellerId = SecondSellerProfileId,
                 Status = ProductStatus.Published,
                 Categories =
                 [
@@ -476,7 +529,9 @@ public static class DatabaseSeeder
         CancellationToken cancellationToken)
     {
         var products = await context.Products
-            .Where(product => product.SellerId == SellerProfileId)
+            .Where(product =>
+                product.SellerId == SellerProfileId ||
+                product.SellerId == SecondSellerProfileId)
             .OrderBy(product => product.ProductId)
             .ToListAsync(cancellationToken);
 

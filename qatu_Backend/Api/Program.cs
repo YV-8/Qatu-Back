@@ -133,13 +133,13 @@ if (app.Environment.IsDevelopment())
 
     await dbContext.Database.MigrateAsync();
     await dbContext.Database.ExecuteSqlRawAsync("""
-        CREATE EXTENSION IF NOT EXISTS unaccent;
-        CREATE OR REPLACE FUNCTION public.f_unaccent(text)
-            RETURNS text AS
-        $func$
-        SELECT public.unaccent('public.unaccent', $1)
-        $func$  LANGUAGE sql IMMUTABLE PARALLEL SAFE;
-    """);
+    CREATE EXTENSION IF NOT EXISTS unaccent WITH SCHEMA extensions;
+    CREATE OR REPLACE FUNCTION public.f_unaccent(text)
+        RETURNS text AS
+    $func$
+    SELECT extensions.unaccent('extensions.unaccent', $1)
+    $func$  LANGUAGE sql IMMUTABLE PARALLEL SAFE;
+""");
     await DatabaseSeeder.SeedAsync(dbContext);
 }
 
