@@ -459,11 +459,21 @@ then resolves the caller from the database, never from a client-supplied role.
 | `Auth:Audience` | Expected `aud` (Supabase uses `authenticated`). |
 | `Auth:JwtSecret` | Project JWT secret. `appsettings.Development.json` ships a throwaway value; other environments must provide the real one through environment configuration. |
 
-The token's `sub` claim is matched against `Users.ExternalIdentityId` and the
-dashboard is only served for an `Approved` `SellerProfile`: otherwise `403`
-(`SELLER_WORKSPACE_NOT_FOUND` / `SELLER_NOT_APPROVED`), with `401` for a missing
-or invalid token. BE-US-04 and BE-US-08 own token validation and role policies,
-so that configuration is expected to move out of `Program.cs`.
+Every authorized request resolves the caller from the database: the token's
+`sub` claim is matched against `Users.ExternalIdentityId`, and roles are derived
+from that row (any active user is a `Buyer`; an `Approved` `SellerProfile` also
+grants `Seller`). Seller routes use `[AuthorizeRoles(AppRole.Seller)]` and
+respond with:
+
+* `401` when the bearer token is missing or invalid.
+* `403 FORBIDDEN_ROLE` when the caller lacks the required role.
+* `403 ACCOUNT_SUSPENDED` when `Users.IsActive` is false or the seller profile
+  is suspended (checked on every request).
+* `404` when a seller addresses a product that belongs to another seller.
+
+Errors use the `{ "error": { "code", "message", "requestId" } }` envelope. The
+full role-endpoint matrix is published in the OpenAPI document (`/swagger` in
+Development) and exposed per operation through `x-required-roles`.
 
 ## Tests
 
