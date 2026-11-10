@@ -5,11 +5,47 @@ namespace qatu_Backend.Api;
 
 public static class OpenApiConfiguration
 {
-    private const string SupabaseBearerScheme = "SupabaseJwt";
+    public const string SupabaseBearerScheme = "SupabaseJwt";
+    public const string AuthErrorSchemaName = "AuthError";
+    public const string RequiredRolesExtension = "x-required-roles";
+
+    private const string RoleMatrix = """
+        ## Role and permission matrix
+
+        Roles are resolved from the database on every request. The token `sub`
+        claim is matched against `Users.ExternalIdentityId`; no role is accepted
+        from the client.
+
+        * **Buyer**: any active user.
+        * **Seller**: the user owns a `SellerProfile` with `Status = Approved`.
+
+        | Endpoint | Required role | Ownership rule |
+        |---|---|---|
+        | `GET /api/v1/Products`, `GET /api/v1/products/{productId}`, `GET /api/v1/categories` | Public | — |
+        | `GET /api/v1/seller/products`, `POST /api/v1/seller/products` | Seller | Only the caller's products |
+        | `PUT /api/v1/seller/products/{productId}`, `PATCH /api/v1/seller/products/{productId}/status` | Seller | Foreign products return `404` |
+        | `GET /api/v1/seller/dashboard` | Seller | Only the caller's workspace |
+        | `* /api/v1/orders/**` | Buyer | Only the caller's orders; foreign orders return `404` (Orders module pending) |
+
+        A suspended account (`Users.IsActive = false`) or a suspended seller
+        profile receives `403 ACCOUNT_SUSPENDED` even with a valid token. A caller
+        without the required role receives `403 FORBIDDEN_ROLE`.
+
+        ```json
+        {
+          "error": {
+            "code": "ACCOUNT_SUSPENDED",
+            "message": "The account is suspended.",
+            "requestId": "0HN7..."
+          }
+        }
+        ```
+        """;
 
     public static void Configure(OpenApiOptions options)
     {
         options.AddOperationTransformer<ODataOpenApiTransformer>();
+        options.AddOperationTransformer<RoleSecurityOperationTransformer>();
         options.AddDocumentTransformer((document, _, _) =>
         {
             document.Components ??= new OpenApiComponents();
@@ -23,36 +59,48 @@ public static class OpenApiConfiguration
                     In = ParameterLocation.Header,
                     Description = "Supabase access token (HS256 JWT)."
                 };
+            document.Components.Schemas ??=
+                new Dictionary<string, IOpenApiSchema>();
+            document.Components.Schemas[AuthErrorSchemaName] = BuildAuthErrorSchema();
 
-            if (document.Paths is null)
+            if (document.Info is not null)
             {
-                return Task.CompletedTask;
-            }
-
-            foreach (var path in document.Paths)
-            {
-                if (!path.Key.StartsWith("/api/v1/seller", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                foreach (var operation in path.Value.Operations?.Values
-                    ?? Enumerable.Empty<OpenApiOperation>())
-                {
-                    operation.Security =
-                    [
-                        new OpenApiSecurityRequirement
-                        {
-                            [
-                                new OpenApiSecuritySchemeReference(
-                                    SupabaseBearerScheme, document)
-                            ] = new List<string>()
-                        }
-                    ];
-                }
+                document.Info.Description =
+                    $"{RoleMatrix.TrimEnd()}\n\n{document.Info.Description}";
             }
 
             return Task.CompletedTask;
         });
     }
+
+    private static OpenApiSchema BuildAuthErrorSchema() =>
+        new()
+        {
+            Type = JsonSchemaType.Object,
+            Required = new HashSet<string> { "error" },
+            Properties = new Dictionary<string, IOpenApiSchema>
+            {
+                ["error"] = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.Object,
+                    Required = new HashSet<string> { "code", "message", "requestId" },
+                    Properties = new Dictionary<string, IOpenApiSchema>
+                    {
+                        ["code"] = new OpenApiSchema
+                        {
+                            Type = JsonSchemaType.String,
+                            Description = "FORBIDDEN_ROLE or ACCOUNT_SUSPENDED."
+                        },
+                        ["message"] = new OpenApiSchema
+                        {
+                            Type = JsonSchemaType.String
+                        },
+                        ["requestId"] = new OpenApiSchema
+                        {
+                            Type = JsonSchemaType.String
+                        }
+                    }
+                }
+            }
+        };
 }
