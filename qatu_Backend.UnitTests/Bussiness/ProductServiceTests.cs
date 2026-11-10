@@ -408,6 +408,46 @@ public sealed class ProductServiceTests
     }
 
     [Fact]
+    public async Task UpdateProductInfoAsync_WhenProductBelongsToAnotherSeller_ThrowsProductNotFound()
+    {
+        var repository = new FakeProductRepository();
+        var foreignProduct = CreateProduct(ProductStatus.Published);
+        foreignProduct.SellerId = Guid.NewGuid();
+        repository.ProductForSeller = foreignProduct;
+        var service = CreateService(repository);
+
+        var exception = await Assert.ThrowsAsync<SellerUnavailableException>(() =>
+            service.UpdateProductInfoAsync(
+                foreignProduct.ProductId,
+                new UpdateProductInfoRequestDto
+                {
+                    Name = "Hijacked product",
+                    StockQuantity = 1
+                }));
+
+        Assert.Equal("PRODUCT_NOT_FOUND", exception.Code);
+        Assert.Equal(0, repository.SaveChangesCallCount);
+    }
+
+    [Fact]
+    public async Task UpdateProductStatusAsync_WhenProductBelongsToAnotherSeller_ThrowsProductNotFound()
+    {
+        var repository = new FakeProductRepository();
+        var foreignProduct = CreateProduct(ProductStatus.Published);
+        foreignProduct.SellerId = Guid.NewGuid();
+        repository.ProductForSeller = foreignProduct;
+        var service = CreateService(repository);
+
+        var exception = await Assert.ThrowsAsync<SellerUnavailableException>(() =>
+            service.UpdateProductStatusAsync(
+                foreignProduct.ProductId,
+                new UpdateProductStatusRequestDto("archived")));
+
+        Assert.Equal("PRODUCT_NOT_FOUND", exception.Code);
+        Assert.Equal(0, repository.SaveChangesCallCount);
+    }
+
+    [Fact]
     public async Task GetSellerProductsAsync_MapsCategories()
     {
         var product = CreateProduct(ProductStatus.Draft);
