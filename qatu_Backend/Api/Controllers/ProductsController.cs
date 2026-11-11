@@ -19,7 +19,16 @@ public sealed class ProductsController : ODataController
         _productService = productService;
     }
 
-    [EnableQuery]
+    [EnableQuery(
+        PageSize = ODataOpenApiTransformer.MaxTop,
+        MaxNodeCount = 20,
+        AllowedQueryOptions =
+            AllowedQueryOptions.Filter
+            | AllowedQueryOptions.OrderBy
+            | AllowedQueryOptions.Top
+            | AllowedQueryOptions.Skip
+            | AllowedQueryOptions.Count
+            | AllowedQueryOptions.Select)]
     [HttpGet]
     [ProducesResponseType(typeof(IQueryable<ProductListItemDto>), StatusCodes.Status200OK)]
     public IQueryable<ProductListItemDto> Get() =>
