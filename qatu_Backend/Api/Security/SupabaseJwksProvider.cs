@@ -39,6 +39,7 @@ public sealed class SupabaseJwksProvider
             }
 
             return _set.GetSigningKeys()
+                .Concat(_set.Keys)
                 .Where(k => string.IsNullOrEmpty(kid) || k.KeyId == kid)
                 .ToList();
         }
