@@ -1,15 +1,16 @@
 using System.Security.Claims;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using qatu_Backend.Api.Security;
 using qatu_Backend.Bussiness.Dtos;
 using qatu_Backend.Bussiness.Interfaces;
 using qatu_Backend.Bussiness.Services;
+using qatu_Backend.Domain.Enums;
 
 namespace qatu_Backend.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/seller/dashboard")]
-[Authorize]
+[AuthorizeRoles(AppRole.Seller)]
 public sealed class SellerDashboardController : ControllerBase
 {
     private const string SubjectClaimType = "sub";

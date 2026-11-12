@@ -1,6 +1,8 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.OData;
 using Microsoft.AspNetCore.Diagnostics;
 using System.Text.Json.Serialization;
@@ -30,7 +32,10 @@ sellerODataModelBuilder.EntitySet<SellerProductListItemDto>("Products")
     .EntityType.HasKey(product => product.ProductId);
 var sellerODataModel = sellerODataModelBuilder.GetEdmModel();
 
-builder.Services.AddScoped<ICurrentSellerProvider, SeededSellerProvider>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddScoped<ICallerResolver, CallerResolver>();
+builder.Services.AddScoped<ICurrentSellerProvider, ClaimsSellerProvider>();
 builder.Services.AddControllers().AddOData(options =>
 {
     options
@@ -135,6 +140,11 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddScoped<IClaimsTransformation, DbRoleClaimsTransformation>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddAuthorization();
+builder.Services.AddSingleton<IAuthorizationPolicyProvider, RolePolicyProvider>();
+builder.Services.AddScoped<IAuthorizationHandler, RoleAuthorizationHandler>();
+builder.Services.AddSingleton<
+    IAuthorizationMiddlewareResultHandler,
+    WebApiAuthorizationResultHandler>();
 
 builder.Services.AddScoped<IProductRepository, ProductRepository>();
 builder.Services.AddScoped<IProductService, ProductService>();

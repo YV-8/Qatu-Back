@@ -1,5 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -43,6 +45,9 @@ public sealed class ODataOpenApiTests
         Func<IServiceCollection, Action<OpenApiOptions>, IServiceCollection> addOpenApi =
             OpenApiServiceCollectionExtensions.AddOpenApi;
         addOpenApi(builder.Services, OpenApiConfiguration.Configure);
+        builder.Services.AddSingleton<
+            IAuthorizationPolicyProvider,
+            AllowAllPolicyProvider>();
         builder.Services.AddSingleton<IProductService, TestProductService>();
 
         await using var app = builder.Build();
@@ -67,6 +72,21 @@ public sealed class ODataOpenApiTests
         Assert.True(sellerPath.GetProperty("get").GetProperty("security")[0].TryGetProperty("SupabaseJwt", out _));
         Assert.Equal("bearer", document.RootElement.GetProperty("components").GetProperty("securitySchemes")
             .GetProperty("SupabaseJwt").GetProperty("scheme").GetString());
+
+        var sellerGet = sellerPath.GetProperty("get");
+        Assert.Equal(
+            new[] { "Seller" },
+            sellerGet.GetProperty("x-required-roles").EnumerateArray()
+                .Select(role => role.GetString()));
+        Assert.False(publicPath.GetProperty("get").TryGetProperty("x-required-roles", out _));
+        Assert.True(sellerGet.GetProperty("responses").TryGetProperty("403", out var forbidden));
+        Assert.Equal(
+            $"#/components/schemas/{OpenApiConfiguration.AuthErrorSchemaName}",
+            forbidden.GetProperty("content").GetProperty("application/json")
+                .GetProperty("schema").GetProperty("$ref").GetString());
+        Assert.Contains(
+            "Role and permission matrix",
+            document.RootElement.GetProperty("info").GetProperty("description").GetString());
 
         foreach (var route in new[] { "/api/v1/Products", "/api/v1/products", "/api/v1/seller/products" })
         {
@@ -117,6 +137,25 @@ public sealed class ODataOpenApiTests
             Assert.DoesNotContain(parameters.EnumerateArray(),
                 parameter => parameter.GetProperty("name").GetString()!.StartsWith('$'));
         }
+    }
+
+    private sealed class AllowAllPolicyProvider : IAuthorizationPolicyProvider
+    {
+        private static readonly AuthorizationPolicy Policy = new(
+            new IAuthorizationRequirement[]
+            {
+                new AssertionRequirement(_ => true)
+            },
+            Array.Empty<string>());
+
+        public Task<AuthorizationPolicy> GetDefaultPolicyAsync() =>
+            Task.FromResult(Policy);
+
+        public Task<AuthorizationPolicy?> GetFallbackPolicyAsync() =>
+            Task.FromResult<AuthorizationPolicy?>(null);
+
+        public Task<AuthorizationPolicy?> GetPolicyAsync(string policyName) =>
+            Task.FromResult<AuthorizationPolicy?>(Policy);
     }
 
     private sealed class TestProductService : IProductService
