@@ -1,4 +1,5 @@
 using System.Text;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.OData;
 using Microsoft.AspNetCore.Diagnostics;
@@ -29,7 +30,7 @@ sellerODataModelBuilder.EntitySet<SellerProductListItemDto>("Products")
     .EntityType.HasKey(product => product.ProductId);
 var sellerODataModel = sellerODataModelBuilder.GetEdmModel();
 
-builder.Services.AddSingleton<ICurrentSellerProvider, SeededSellerProvider>();
+builder.Services.AddScoped<ICurrentSellerProvider, SeededSellerProvider>();
 builder.Services.AddControllers().AddOData(options =>
 {
     options
@@ -45,28 +46,94 @@ builder.Services.AddControllers().AddOData(options =>
 builder.Services.AddOpenApi(OpenApiConfiguration.Configure);
 
 var authConfiguration = builder.Configuration.GetSection("Auth");
+var supabaseUrl = authConfiguration["SupabaseUrl"];
+var configuredIssuer = authConfiguration["Issuer"];
 var jwtSecret = authConfiguration["JwtSecret"];
 
-if (string.IsNullOrWhiteSpace(jwtSecret))
+var issuer = !string.IsNullOrWhiteSpace(supabaseUrl)
+    ? $"{supabaseUrl.TrimEnd('/')}/auth/v1"
+    : configuredIssuer?.TrimEnd('/');
+
+if (string.IsNullOrWhiteSpace(issuer))
 {
     throw new InvalidOperationException(
-        "Auth:JwtSecret must be configured to validate Supabase access tokens.");
+        "Auth:SupabaseUrl or Auth:Issuer must be configured to validate Supabase access tokens.");
 }
 
+var jwks = new SupabaseJwksProvider($"{issuer}/.well-known/jwks.json");
+var fallbackSymmetricKey = !string.IsNullOrWhiteSpace(jwtSecret)
+    ? new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret))
+    : null;
+
+/**Add authentication  use tokenvalidation parameters to validate the token  */
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
         options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
-            ValidIssuer = authConfiguration["Issuer"],
-            ValidAudience = authConfiguration["Audience"],
-            IssuerSigningKey = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(jwtSecret)),
-            ClockSkew = TimeSpan.Zero
+            ValidateIssuer = true,
+            ValidIssuer = issuer,
+            ValidateAudience = true,
+            ValidAudience = authConfiguration["Audience"] ?? "authenticated",
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(30),
+            ValidateIssuerSigningKey = true,
+            ValidAlgorithms = ["ES256", "RS256", "HS256"],
+            IssuerSigningKeyResolver = (_, _, kid, _) =>
+            {
+                var jwksKeys = jwks.GetKeys(kid).ToList();
+                if (jwksKeys.Count > 0)
+                {
+                    return jwksKeys;
+                }
+
+                return fallbackSymmetricKey is not null ? [fallbackSymmetricKey] : [];
+            }
+        };
+        options.Events = new JwtBearerEvents
+        {
+            OnAuthenticationFailed = ctx =>
+            {
+                ctx.HttpContext.Items["auth_error"] = ctx.Exception switch
+                {
+                    SecurityTokenExpiredException => "TOKEN_EXPIRED",
+                    SecurityTokenInvalidSignatureException
+                        or SecurityTokenSignatureKeyNotFoundException => "TOKEN_INVALID_SIGNATURE",
+                    SecurityTokenInvalidIssuerException => "TOKEN_INVALID_ISSUER",
+                    SecurityTokenInvalidAudienceException => "TOKEN_INVALID_AUDIENCE",
+                    _ => "TOKEN_INVALID"
+                };
+                return Task.CompletedTask;
+            },
+            OnChallenge = async ctx =>
+            {
+                ctx.HandleResponse();
+                var code = ctx.HttpContext.Items["auth_error"] as string ?? "TOKEN_MISSING";
+                var message = code switch
+                {
+                    "TOKEN_MISSING" => "Authentication token is required.",
+                    "TOKEN_EXPIRED" => "Authentication token has expired.",
+                    "TOKEN_INVALID_SIGNATURE" => "Authentication token signature is invalid.",
+                    "TOKEN_INVALID_ISSUER" => "Authentication token issuer is not trusted.",
+                    "TOKEN_INVALID_AUDIENCE" => "Authentication token audience is not valid.",
+                    _ => "Authentication token is invalid."
+                };
+                ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                await ctx.Response.WriteAsJsonAsync(new ApiErrorDto(code, message));
+            },
+            OnForbidden = async ctx =>
+            {
+                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await ctx.Response.WriteAsJsonAsync(new ApiErrorDto(
+                    "FORBIDDEN",
+                    "You do not have permission to perform this action."));
+            }
         };
     });
 
+builder.Services.AddScoped<IClaimsTransformation, DbRoleClaimsTransformation>();
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddAuthorization();
 
 builder.Services.AddScoped<IProductRepository, ProductRepository>();
