@@ -70,6 +70,7 @@ public sealed class ODataOpenApiTests
         AssertNoODataParameters(paths.GetProperty("/api/v1/seller/products/{productId}/status").GetProperty("patch"));
         Assert.False(publicPath.GetProperty("get").TryGetProperty("security", out _));
         Assert.True(sellerPath.GetProperty("get").GetProperty("security")[0].TryGetProperty("SupabaseJwt", out _));
+        Assert.True(paths.GetProperty("/api/v1/me").GetProperty("get").GetProperty("security")[0].TryGetProperty("SupabaseJwt", out _));
         Assert.Equal("bearer", document.RootElement.GetProperty("components").GetProperty("securitySchemes")
             .GetProperty("SupabaseJwt").GetProperty("scheme").GetString());
 

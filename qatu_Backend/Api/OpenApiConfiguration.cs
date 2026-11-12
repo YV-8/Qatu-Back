@@ -22,6 +22,7 @@ public static class OpenApiConfiguration
         | Endpoint | Required role | Ownership rule |
         |---|---|---|
         | `GET /api/v1/Products`, `GET /api/v1/products/{productId}`, `GET /api/v1/categories` | Public | — |
+        | `GET /api/v1/me` | Authenticated | Only the caller's own profile |
         | `GET /api/v1/seller/products`, `POST /api/v1/seller/products` | Seller | Only the caller's products |
         | `PUT /api/v1/seller/products/{productId}`, `PATCH /api/v1/seller/products/{productId}/status` | Seller | Foreign products return `404` |
         | `GET /api/v1/seller/dashboard` | Seller | Only the caller's workspace |
@@ -56,8 +57,9 @@ public static class OpenApiConfiguration
                 {
                     Type = SecuritySchemeType.Http,
                     Scheme = "bearer",
+                    BearerFormat = "JWT",
                     In = ParameterLocation.Header,
-                    Description = "Supabase access token (HS256 JWT)."
+                    Description = "Supabase access token (JWT)."
                 };
             document.Components.Schemas ??=
                 new Dictionary<string, IOpenApiSchema>();

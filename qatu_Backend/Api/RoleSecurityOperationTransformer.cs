@@ -12,26 +12,34 @@ public sealed class RoleSecurityOperationTransformer : IOpenApiOperationTransfor
         OpenApiOperationTransformerContext context,
         CancellationToken cancellationToken)
     {
-        var attribute = context.Description.ActionDescriptor.EndpointMetadata
+        var roleAttribute = context.Description.ActionDescriptor.EndpointMetadata
             .OfType<AuthorizeRolesAttribute>()
             .FirstOrDefault();
 
-        if (attribute is null)
+        var hasAuthorize = roleAttribute is not null ||
+            context.Description.ActionDescriptor.EndpointMetadata
+                .OfType<Microsoft.AspNetCore.Authorization.IAuthorizeData>()
+                .Any();
+
+        if (!hasAuthorize)
         {
             return Task.CompletedTask;
         }
 
-        var roles = attribute.RequiredRoles
-            .Select(role => role.ToString())
-            .ToArray();
+        if (roleAttribute is not null)
+        {
+            var roles = roleAttribute.RequiredRoles
+                .Select(role => role.ToString())
+                .ToArray();
 
-        operation.AddExtension(
-            OpenApiConfiguration.RequiredRolesExtension,
-            new JsonNodeExtension(JsonSerializer.SerializeToNode(roles)!));
+            operation.AddExtension(
+                OpenApiConfiguration.RequiredRolesExtension,
+                new JsonNodeExtension(JsonSerializer.SerializeToNode(roles)!));
 
-        operation.Description =
-            $"{operation.Description}\n\nRequired role(s): {string.Join(", ", roles)}."
-                .TrimStart();
+            operation.Description =
+                $"{operation.Description}\n\nRequired role(s): {string.Join(", ", roles)}."
+                    .TrimStart();
+        }
 
         operation.Security =
         [
