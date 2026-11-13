@@ -86,6 +86,37 @@ public sealed class AuthorizationPipelineTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
+    [Fact]
+    public async Task AdminEndpoint_WithBuyerToken_Returns403ForbiddenRole()
+    {
+        await using var database = await CallerTestData.CreateDatabaseAsync();
+        await using var app = await StartAppAsync(database);
+        using var client = app.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Sub", CallerTestData.BuyerSubject);
+
+        using var response = await client.GetAsync("/admin-secure");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(
+            "FORBIDDEN_ROLE",
+            body.RootElement.GetProperty("error").GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task AdminEndpoint_WithAdminToken_Returns200()
+    {
+        await using var database = await CallerTestData.CreateDatabaseAsync();
+        await using var app = await StartAppAsync(database);
+        using var client = app.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Sub", CallerTestData.AdminSubject);
+
+        using var response = await client.GetAsync("/admin-secure");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
     private static async Task<TestApp> StartAppAsync(ApplicationDbContext database)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
@@ -116,6 +147,9 @@ public sealed class AuthorizationPipelineTests
         app.MapGet("/secure", () => Results.Ok(new { ok = true }))
             .RequireAuthorization(
                 AuthorizeRolesAttribute.BuildPolicy([AppRole.Seller]));
+        app.MapGet("/admin-secure", () => Results.Ok(new { ok = true }))
+            .RequireAuthorization(
+                AuthorizeRolesAttribute.BuildPolicy([AppRole.Admin]));
 
         await app.StartAsync();
 

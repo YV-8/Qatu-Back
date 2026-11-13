@@ -15,6 +15,7 @@ internal static class CallerTestData
     public const string InactiveUserSubject = "seed-inactive";
     public const string SuspendedSellerSubject = "seed-seller-suspended";
     public const string PendingSellerSubject = "seed-seller-pending";
+    public const string AdminSubject = "seed-admin";
 
     public static readonly Guid ApprovedSellerId =
         Guid.Parse("20000000-0000-0000-0000-0000000000aa");
@@ -49,6 +50,12 @@ internal static class CallerTestData
             "Pending Seller",
             isActive: true,
             SellerStatus.Pending);
+        AddUser(
+            database,
+            AdminSubject,
+            "Admin",
+            isActive: true,
+            role: UserRole.Admin);
 
         await database.SaveChangesAsync();
         return database;
@@ -81,14 +88,16 @@ internal static class CallerTestData
         string displayName,
         bool isActive,
         SellerStatus? sellerStatus = null,
-        Guid? sellerId = null)
+        Guid? sellerId = null,
+        UserRole role = UserRole.Buyer)
     {
         var user = new User
         {
             UserId = Guid.NewGuid(),
             ExternalIdentityId = externalIdentityId,
             DisplayName = displayName,
-            IsActive = isActive
+            IsActive = isActive,
+            Role = role
         };
 
         if (sellerStatus is not null)

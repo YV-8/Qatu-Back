@@ -121,6 +121,22 @@ public sealed class CallerResolverTests
     }
 
     [Fact]
+    public async Task ResolveAsync_WhenUserIsAdmin_GrantsAdminRole()
+    {
+        await using var database = await CallerTestData.CreateDatabaseAsync();
+        var resolver = CallerTestData.CreateResolver(
+            database,
+            CallerTestData.CreateHttpContext(CallerTestData.AdminSubject));
+
+        var resolution = await resolver.ResolveAsync();
+
+        Assert.Null(resolution.Denial);
+        Assert.NotNull(resolution.Caller);
+        Assert.Contains(AppRole.Admin, resolution.Caller.Roles);
+        Assert.Contains(AppRole.Buyer, resolution.Caller.Roles);
+    }
+
+    [Fact]
     public async Task ResolveAsync_IsCachedForTheCurrentRequest()
     {
         await using var database = await CallerTestData.CreateDatabaseAsync();
