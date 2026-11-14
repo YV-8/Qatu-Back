@@ -92,17 +92,27 @@ public static class DatabaseSeeder
             }
         };
 
+        var seedUserIds = seedUsers
+            .Select(user => user.UserId)
+            .ToArray();
+
         var externalIds = seedUsers
             .Select(user => user.ExternalIdentityId)
             .ToArray();
 
         var existingUsers = await context.Users
-            .Where(user => externalIds.Contains(user.ExternalIdentityId))
-            .ToDictionaryAsync(user => user.ExternalIdentityId, cancellationToken);
+            .Where(user =>
+                seedUserIds.Contains(user.UserId) ||
+                externalIds.Contains(user.ExternalIdentityId))
+            .ToListAsync(cancellationToken);
 
         foreach (var seedUser in seedUsers)
         {
-            if (!existingUsers.TryGetValue(seedUser.ExternalIdentityId, out var existingUser))
+            var existingUser = existingUsers.FirstOrDefault(user =>
+                user.UserId == seedUser.UserId ||
+                user.ExternalIdentityId == seedUser.ExternalIdentityId);
+
+            if (existingUser is null)
             {
                 context.Users.Add(seedUser);
             }
