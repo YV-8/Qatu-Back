@@ -1,0 +1,45 @@
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
+
+namespace qatu_Backend.Bussiness.Dtos;
+
+public sealed class LoginRequestDto
+{
+    [Required]
+    [EmailAddress]
+    public string Email { get; init; } = string.Empty;
+
+    [Required]
+    public string Password { get; init; } = string.Empty;
+}
+
+public sealed class LoginResponseDto
+{
+    public required string Token { get; init; }
+    public required UserDto User { get; init; }
+}
+
+public sealed class UserDto
+{
+    public Guid Id { get; init; }
+    public string Name { get; init; } = string.Empty;
+    public string Role { get; init; } = "buyer";
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Email { get; init; }
+
+    public DateTime CreatedAt { get; init; }
+}
+
+public sealed class UserPageDto
+{
+    public required IReadOnlyCollection<UserDto> Data { get; init; }
+    public required PaginationMetaDto Meta { get; init; }
+}
+
+public sealed class PaginationMetaDto
+{
+    public int Page { get; init; }
+    public int Limit { get; init; }
+    public int Total { get; init; }
+}

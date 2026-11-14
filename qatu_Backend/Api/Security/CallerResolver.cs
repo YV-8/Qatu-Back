@@ -94,6 +94,11 @@ public sealed class CallerResolver : ICallerResolver
             roles.Add(AppRole.Seller);
         }
 
+        if (user.Role == UserRole.Admin)
+        {
+            roles.Add(AppRole.Admin);
+        }
+
         return new CallerResolution(
             new CallerContext(
                 user.UserId,

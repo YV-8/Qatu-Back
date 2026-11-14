@@ -70,6 +70,21 @@ var fallbackSymmetricKey = !string.IsNullOrWhiteSpace(jwtSecret)
     ? new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret))
     : null;
 
+builder.Services.AddHttpClient<ISupabaseAuthClient, SupabaseAuthClient>((services, client) =>
+{
+    var publishableKey = authConfiguration["SupabasePublishableKey"];
+
+    if (string.IsNullOrWhiteSpace(supabaseUrl) || string.IsNullOrWhiteSpace(publishableKey))
+    {
+        throw new InvalidOperationException(
+            "Auth:SupabaseUrl and Auth:SupabasePublishableKey must be configured to enable login.");
+    }
+
+    client.BaseAddress = new Uri($"{supabaseUrl.TrimEnd('/')}/auth/v1/");
+    client.DefaultRequestHeaders.Add("apikey", publishableKey);
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
+
 /**Add authentication  use tokenvalidation parameters to validate the token  */
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>

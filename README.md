@@ -448,21 +448,25 @@ profile in `qatu_Backend/Properties/launchSettings.json`. Inside a container,
 any of these settings can be overridden with environment variables using `__`
 as the separator (for example `Cors__AllowedOrigins__0`).
 
-### Seller workspace access
+### Token validation and role access
 
-`GET /api/v1/seller/dashboard` validates the Supabase access token (HS256) and
-then resolves the caller from the database, never from a client-supplied role.
+Protected endpoints validate the Supabase access token (ES256/RS256 via the
+project JWKS, with an HS256 shared-secret fallback) and then resolve the caller
+from the database, never from a client-supplied role.
 
 | Setting | Purpose |
 |---|---|
-| `Auth:Issuer` | Expected `iss` of the Supabase token. |
+| `Auth:SupabaseUrl` | Supabase project URL. Derives the expected `iss` (`{url}/auth/v1`) and the JWKS endpoint (`{url}/auth/v1/.well-known/jwks.json`). `appsettings.Development.json` ships a placeholder, so local dev must set the real value (for example `dotnet user-secrets set "Auth:SupabaseUrl" "https://<project-ref>.supabase.co"`). |
+| `Auth:SupabasePublishableKey` | Publishable (anon) API key used server-side by `POST /api/v1/auth/login` to call the Supabase password grant. |
+| `Auth:Issuer` | Fallback expected `iss` when `Auth:SupabaseUrl` is not set. |
 | `Auth:Audience` | Expected `aud` (Supabase uses `authenticated`). |
-| `Auth:JwtSecret` | Project JWT secret. `appsettings.Development.json` ships a throwaway value; other environments must provide the real one through environment configuration. |
+| `Auth:JwtSecret` | Optional HS256 fallback secret used only when the JWKS lookup returns no key. |
 
 Every authorized request resolves the caller from the database: the token's
 `sub` claim is matched against `Users.ExternalIdentityId`, and roles are derived
 from that row (any active user is a `Buyer`; an `Approved` `SellerProfile` also
-grants `Seller`). Seller routes use `[AuthorizeRoles(AppRole.Seller)]` and
+grants `Seller`; `Users.Role = Admin` grants `Admin`). Routes use
+`[AuthorizeRoles(AppRole.Seller)]` / `[AuthorizeRoles(AppRole.Admin)]` and
 respond with:
 
 * `401` when the bearer token is missing or invalid.

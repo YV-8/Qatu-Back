@@ -18,15 +18,21 @@ public static class OpenApiConfiguration
 
         * **Buyer**: any active user.
         * **Seller**: the user owns a `SellerProfile` with `Status = Approved`.
+        * **Admin**: `Users.Role = Admin`.
 
         | Endpoint | Required role | Ownership rule |
         |---|---|---|
         | `GET /api/v1/Products`, `GET /api/v1/products/{productId}`, `GET /api/v1/categories` | Public | — |
+        | `POST /api/v1/auth/login` | Public | Returns `{ token, user }`; wrong credentials return `401 INVALID_CREDENTIALS` |
         | `GET /api/v1/me` | Authenticated | Only the caller's own profile |
         | `GET /api/v1/seller/products`, `POST /api/v1/seller/products` | Seller | Only the caller's products |
         | `PUT /api/v1/seller/products/{productId}`, `PATCH /api/v1/seller/products/{productId}/status` | Seller | Foreign products return `404` |
         | `GET /api/v1/seller/dashboard` | Seller | Only the caller's workspace |
         | `* /api/v1/orders/**` | Buyer | Only the caller's orders; foreign orders return `404` (Orders module pending) |
+        | `GET /api/v1/users`, `GET /api/v1/users/{userId}` | Admin | Full user list with `role`/`q`/`page`/`limit` filters |
+        | `PATCH /api/v1/users/{userId}` | Admin | Role change; invalid values return `400 INVALID_ROLE`, unknown users `404 USER_NOT_FOUND` |
+        | `GET /api/v1/seller-requests` | Admin | Seller-request list with `status`/`page`/`limit` filters |
+        | `GET /api/v1/dashboard/stats` | Admin | Marketplace metrics (`buyers`, `sellers`, `products`, `clients`) |
 
         A suspended account (`Users.IsActive = false`) or a suspended seller
         profile receives `403 ACCOUNT_SUSPENDED` even with a valid token. A caller
