@@ -15,9 +15,10 @@ qatu_bakend/
 │   └── appsettings*.json          # Environment configuration
 ├── qatu_Backend.UnitTests/        # xUnit test project
 ├── postman/                       # Postman collection for the endpoints
-├── Dockerfile                     # Multi-stage build of the backend image
+├── Dockerfile                     # Backend and EF Core migration image targets
 ├── .dockerignore                  # Files excluded from the Docker build context
-├── docker-compose.yml             # PostgreSQL 17 for local development
+├── compose.yaml                   # Backend, migrations and PostgreSQL orchestration
+├── .env.example                   # Docker Compose configuration template
 ├── qatu_Backend.slnx              # Solution with both projects
 └── .gitlab-ci.yml                 # Pipeline (build and test stages)
 ```
@@ -110,52 +111,30 @@ dotnet ef database update
 
 ---
 
-#### Option 2 — Local PostgreSQL (Docker fallback / offline testing)
+#### Option 2 — Local environment with Docker Compose
 
-The repository also includes a `docker-compose.yml` file with a local PostgreSQL
-development database (`postgres:17-alpine`) for offline work or isolated migration tests. From the repository root, start it with:
-
-```bash
-docker compose up -d
-```
-
-The container exposes PostgreSQL using the following development values:
-
-| Setting  | Value              |
-|----------|--------------------|
-| Host     | `localhost`        |
-| Port     | `5432`             |
-| Database | `qatu_curitas_db`  |
-| Username | `test`             |
-| Password | `test123`          |
-
-These values match the fallback `DefaultConnection` configured in
-`qatu_Backend/appsettings.Development.json`.
-
-To switch from Supabase back to local Docker PostgreSQL, remove the `DefaultConnection` user secret:
+The repository includes `compose.yaml` to run the backend with PostgreSQL in an
+isolated local environment. Copy the configuration template and replace its
+placeholder values before starting the services:
 
 ```bash
-cd qatu_Backend
-dotnet user-secrets remove "ConnectionStrings:DefaultConnection"
+cp .env.example .env
+docker compose -f compose.yaml up --build
 ```
 
-Or run a single command against local Docker without removing your Supabase user secret:
+The Compose workflow waits for PostgreSQL to become healthy, applies pending EF
+Core migrations in a temporary `migrations` service, and starts the backend only
+after the migration command succeeds. PostgreSQL remains private to the Docker
+network and does not require a host port.
+
+To confirm the service states:
 
 ```bash
-cd qatu_Backend
-ConnectionStrings__DefaultConnection="Host=localhost;Port=5432;Database=qatu_curitas_db;Username=test;Password=test123" dotnet ef database update
+docker compose -f compose.yaml ps -a
 ```
 
-To confirm that the container is running:
-
-```bash
-docker compose ps
-```
-
-> **Note:** there is no manual database migration step required when starting the server. The EF Core packages are
-> project dependencies installed by `dotnet restore`. When the API starts in the `Development` environment it
-> automatically applies pending migrations, creates the `unaccent` extension used
-> by the product search, and loads the seed data.
+For the complete configuration and troubleshooting guide, see
+[Docker Compose environment](#docker-compose-environment).
 
 ### Run the API
 
@@ -220,48 +199,24 @@ sudo usermod -aG docker $USER
 
 ### Build the backend image
 
-The `Dockerfile` at the repository root uses a **multi-stage build** with two stages:
+The root `Dockerfile` uses a **multi-stage build** and exposes separate targets
+for the application and database migrations:
 
-| Stage   | Base image                                | Purpose                                                    |
-|---------|-------------------------------------------|------------------------------------------------------------|
-| `build` | `mcr.microsoft.com/dotnet/sdk:10.0-alpine`    | Restores dependencies and compiles the API (`Release`).    |
-| `final` | `mcr.microsoft.com/dotnet/aspnet:10.0-alpine` | Runtime only. Receives just the compiled output.           |
-
-```dockerfile
-# Stage 1: build
-FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS build
-WORKDIR /src
-
-COPY qatu_Backend/qatu_Backend.csproj qatu_Backend/
-RUN dotnet restore qatu_Backend/qatu_Backend.csproj
-
-COPY qatu_Backend/ qatu_Backend/
-
-RUN dotnet build qatu_Backend/qatu_Backend.csproj \
-    --configuration Release \
-    --no-restore \
-    --output /app/build
-
-# Stage 2: runtime
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS final
-WORKDIR /app
-
-ENV ASPNETCORE_HTTP_PORTS=8080
-EXPOSE 8080
-
-COPY --from=build --chown=$APP_UID:$APP_UID /app/build .
-USER $APP_UID
-
-ENTRYPOINT ["dotnet", "qatu_Backend.dll"]
-```
+| Stage | Base image | Purpose |
+|---|---|---|
+| `source` | `mcr.microsoft.com/dotnet/sdk:10.0` | Restores dependencies and copies the source code. |
+| `build` | Inherits from `source` | Compiles the API in `Release` mode. |
+| `migrations` | Inherits from `source` | Installs `dotnet-ef` and applies pending migrations. |
+| `final` | `mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled` | Runs only the compiled backend application. |
 
 Key points:
 
 * **Layer caching:** the `.csproj` is copied and restored before the source code,
   so Docker reuses the restore layer when only source files change.
 * **Small, clean final image:** the final stage contains only the ASP.NET runtime
-  and the compiled files. It does not include the .NET SDK, the source code or any
-  build tooling. The resulting image is around 160 MB.
+  and compiled files. It does not include the SDK, source code, or `dotnet-ef`.
+* **Isolated migrations:** Entity Framework tooling remains in the temporary
+  migration image and is not included in the production runtime image.
 * **Port:** the container listens on `8080` (`ASPNETCORE_HTTP_PORTS`), not on the
   `5217`/`7113` ports used by `dotnet run`.
 * **Non-root:** the app runs with the unprivileged `$APP_UID` user.
@@ -272,8 +227,11 @@ Build commands, run from the repository root (the final `.` is the build context
 # Final image (both stages)
 docker build -t qatu-backend:latest .
 
-# Only the build stage (useful to check that the project compiles)
+# Only the build stage (useful for compilation verification)
 docker build --target build -t qatu-backend:build .
+
+# Migration image used by Docker Compose
+docker build --target migrations -t qatu-migrations:latest .
 ```
 
 List the generated images:
@@ -314,124 +272,133 @@ docker images | grep qatu
 
 > Never commit tokens or passwords to the repository.
 
-### Run the backend with Docker
+### Docker Compose environment
 
-The backend and its database containers must share a
-**user-defined bridge network**. In this kind of network containers can reach
-each other **by container name**, so no IP addresses need to be configured.
+The `compose.yaml` file orchestrates the complete local backend environment:
 
-Image names used below:
+| Service | Purpose | Expected state |
+|---|---|---|
+| `postgres-db` | PostgreSQL 17 database with persistent storage. | Running and healthy |
+| `migrations` | Applies pending Entity Framework Core migrations. | Exited with code `0` |
+| `backend` | Runs the Qatu ASP.NET Core API. | Running |
 
-| Component | Image                                                                                                              |
-|-----------|--------------------------------------------------------------------------------------------------------------------|
-| Back End  | `registry.gitlab.com/jala-university1/cohort-5/es.cssd-245.ga.t2.26.m2/sb/capstone/group-b/qatu_bakend:latest`     |
-| Database  | `postgres:17-alpine`                                                                                               |
+The startup order is enforced through health and completion conditions:
 
-#### 1. Create the network
+1. `postgres-db` starts and passes `pg_isready`.
+2. `migrations` executes `dotnet ef database update`.
+3. `backend` starts only after migrations complete successfully.
 
-```bash
-docker network create Qatu_Network
-docker network ls
-```
+#### 1. Configure the environment
 
-#### 2. Pull the image
-
-Log in first (see [Publish the image](#publish-the-image-to-the-gitlab-container-registry)) if you have not done so.
+Create a local `.env` file from the committed template:
 
 ```bash
-docker pull registry.gitlab.com/jala-university1/cohort-5/es.cssd-245.ga.t2.26.m2/sb/capstone/group-b/qatu_bakend:latest
+cp .env.example .env
 ```
 
-#### 3. Start the database
+Replace the placeholder values in `.env`:
 
-Start it directly inside the network, and **before** the backend, because the
-backend applies migrations and seed data on startup:
+```env
+COMPOSE_PROJECT_NAME=qatu
+DOCKER_NETWORK_NAME=back-end
+
+APP_PORT=5217
+ASPNETCORE_ENVIRONMENT=Development
+
+POSTGRES_DB=qatu_curitas_db
+POSTGRES_USER=qatu_user
+POSTGRES_PASSWORD=replace-with-a-local-password
+
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_AUDIENCE=authenticated
+SUPABASE_JWT_SECRET=
+
+CORS_ALLOWED_ORIGIN=http://localhost:5173
+```
+
+The real `.env` file is ignored by Git. Do not commit passwords, access tokens,
+or private authentication settings.
+
+#### 2. Build and start the services
 
 ```bash
-docker run -d \
-  --name Qatu_DB_Postgres \
-  --network Qatu_Network \
-  --restart always \
-  -e POSTGRES_DB=qatu_curitas_db \
-  -e POSTGRES_USER=test \
-  -e POSTGRES_PASSWORD=test123 \
-  -p 5432:5432 \
-  postgres:17-alpine
+docker compose -f compose.yaml up --build
 ```
 
-> The `-p 5432:5432` mapping is only needed if you want to reach the database
-> from your host (for example, with a SQL client). Containers on `Qatu_Network`
-> do not need it.
-
-#### 4. Start the backend
-
-The backend reads its database configuration from **environment variables**
-(`-e name=value`). In .NET, the `__` (double underscore) separator maps to the
-`:` of the configuration keys, so `ConnectionStrings__DefaultConnection` sets
-`ConnectionStrings:DefaultConnection`.
+To run the environment in the background:
 
 ```bash
-docker run -d \
-  --name qatu-backend \
-  --network Qatu_Network \
-  -p 8080:8080 \
-  -e ASPNETCORE_ENVIRONMENT=Development \
-  -e "ConnectionStrings__DefaultConnection=Host=Qatu_DB_Postgres;Port=5432;Database=qatu_curitas_db;Username=test;Password=test123" \
-  registry.gitlab.com/jala-university1/cohort-5/es.cssd-245.ga.t2.26.m2/sb/capstone/group-b/qatu_bakend:latest
+docker compose -f compose.yaml up --build -d
 ```
 
-| Variable                                  | Why it is needed                                                                                                                             |
-|-------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
-| `ASPNETCORE_ENVIRONMENT=Development`      | Loads `appsettings.Development.json` (auth values), enables Swagger, and applies migrations + seed data on startup.                          |
-| `ConnectionStrings__DefaultConnection`    | PostgreSQL connection. The `Host` is the **database container name** (`Qatu_DB_Postgres`), not `localhost`.                                  |
+The API is exposed at <http://localhost:5217>. PostgreSQL is not published to
+the host; the backend and migration service access it internally through
+`postgres-db:5432`.
 
-> **Using Supabase instead?** The user secrets from the [database setup](#option-1--supabase-recommended-team-shared-database)
-> are **not** available inside a container. Pass the Supabase connection string
-> with `-e "ConnectionStrings__DefaultConnection=..."` and skip the database container.
-
-Check that the API is up and the seed data was loaded:
+#### 3. Verify the services
 
 ```bash
-docker logs qatu-backend
-curl "http://localhost:8080/api/v1/products?%24top=10"
+docker compose -f compose.yaml ps -a
+docker compose -f compose.yaml logs migrations
+docker compose -f compose.yaml logs backend
 ```
 
-Swagger UI: <http://localhost:8080/swagger>
+The `migrations` service is a one-time task. An `Exited (0)` state means the
+migrations were applied successfully; it is not an application failure.
 
-#### 5. Verify the network
+#### Network and data persistence
+
+All services belong to the user-defined bridge network `back-end`. Docker's
+internal DNS allows the containers to communicate by service name without fixed
+IP addresses.
 
 ```bash
-docker ps
-docker network inspect Qatu_Network
+docker network inspect back-end
 ```
 
-The `Containers` section must list `Qatu_DB_Postgres` and `qatu-backend`.
-
-If a container was already created without `--network`, attach it afterwards:
+PostgreSQL stores its files in the named volume `qatu_postgres_data`, mounted at
+`/var/lib/postgresql/data`. Recreating containers therefore does not remove the
+database.
 
 ```bash
-docker network connect Qatu_Network Qatu_DB_Postgres
-docker network connect Qatu_Network qatu-backend
+docker volume inspect qatu_postgres_data
 ```
+
+#### Stop the environment
+
+Stop and remove containers while preserving PostgreSQL data:
+
+```bash
+docker compose -f compose.yaml down
+```
+
+Remove containers and the persistent database volume:
+
+```bash
+docker compose -f compose.yaml down -v
+```
+
+> `down -v` permanently removes the local PostgreSQL data stored in the volume.
 
 ### Useful Docker commands
 
 ```bash
-docker logs -f qatu-backend              # follow backend logs
-docker stop qatu-backend Qatu_DB_Postgres
-docker rm   qatu-backend Qatu_DB_Postgres
-docker network rm Qatu_Network
+docker compose -f compose.yaml logs -f backend
+docker compose -f compose.yaml logs -f migrations
+docker compose -f compose.yaml restart backend
+docker compose -f compose.yaml config
 ```
 
 ### Troubleshooting
 
-| Symptom                                              | Likely cause / fix                                                                                                                  |
-|------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------|
-| Backend exits right after starting                   | Database not ready or wrong host. Start the DB first and check `docker logs qatu-backend`. The `Host` must be `Qatu_DB_Postgres`.   |
-| `Name or service not known` for the DB host          | Containers are not on the same user-defined network. Use `--network Qatu_Network` or `docker network connect`.                      |
-| Swagger / seed data missing                          | `ASPNETCORE_ENVIRONMENT=Development` was not set.                                                                                   |
-| `docker login` / `docker push` fails (`denied`)      | Token expired or missing `read_registry` / `write_registry` scopes. Create a new token and log in again.                            |
-| `port is already allocated`                          | Another service uses 80, 5432 or 8080 (for example the `docker-compose.yml` database). Stop it or change the left side of `-p`.     |
+| Symptom | Likely cause / fix |
+|---|---|
+| Backend does not start | Check whether `migrations` completed successfully with `docker compose -f compose.yaml logs migrations`. |
+| `Auth:SupabaseUrl or Auth:Issuer must be configured` | Set `SUPABASE_URL` in `.env`; legacy HS256 projects must also provide `SUPABASE_JWT_SECRET`. |
+| `Name or service not known` for `postgres-db` | Recreate the services and verify they belong to `back-end` with `docker network inspect back-end`. |
+| `migrations` shows `Exited (0)` | This is expected: it is a one-time service that finishes after applying migrations. |
+| Backend port is already allocated | Change `APP_PORT` in `.env` or stop the process using that host port. |
+| `docker login` or `docker push` returns `denied` | Renew the GitLab token with `read_registry` and `write_registry`, then log in again. |
 
 ## Configuration
 
