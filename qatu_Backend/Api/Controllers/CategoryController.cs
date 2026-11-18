@@ -49,5 +49,71 @@ public sealed class CategoryController : ControllerBase
         }
 
         return StatusCode(StatusCodes.Status201Created, category);
+        return CreatedAtAction(
+            nameof(GetCategoryById),
+            new { categoryId = category.CategoryId },
+            category);
+    }
+
+    [HttpPut("{categoryId:int}")]
+    [AuthorizeRoles(AppRole.Admin)]
+    [EndpointSummary("Update a category")]
+    [EndpointDescription("Replaces a category's name. Requires the admin role.")]
+    [ProducesResponseType(typeof(CategoryDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<CategoryDto>> UpdateCategory(
+        int categoryId,
+        [FromBody] UpdateCategoryRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var category = await _categoryService.UpdateAsync(
+            categoryId,
+            request,
+            cancellationToken);
+        if (category is not null)
+        {
+            return Ok(category);
+        }
+
+        var existingCategory = await _categoryService.GetByIdAsync(
+            categoryId,
+            cancellationToken);
+        if (existingCategory is null)
+        {
+            return NotFound(new ApiErrorDto(
+                "CATEGORY_NOT_FOUND",
+                "The category does not exist."));
+        }
+
+        return Conflict(new ApiErrorDto(
+            "CATEGORY_ALREADY_EXISTS",
+            "A category with this name already exists."));
+    }
+
+    [HttpDelete("{categoryId:int}")]
+    [AuthorizeRoles(AppRole.Admin)]
+    [EndpointSummary("Delete a category")]
+    [EndpointDescription("Deletes a category. Requires the admin role.")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteCategory(
+        int categoryId,
+        CancellationToken cancellationToken)
+    {
+        var deleted = await _categoryService.DeleteAsync(categoryId, cancellationToken);
+        if (!deleted)
+        {
+            return NotFound(new ApiErrorDto(
+                "CATEGORY_NOT_FOUND",
+                "The category does not exist."));
+        }
+
+        return NoContent();
     }
 }

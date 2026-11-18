@@ -14,6 +14,26 @@ namespace qatu_Backend.UnitTests.Api;
 public sealed class CategoryControllerTests
 {
     [Fact]
+    public async Task GetCategories_ReturnsCategoriesOrderedByName()
+    {
+        await using var context = CreateContext();
+        context.Categories.AddRange(
+            new Domain.Entities.Category { Name = "Textiles" },
+            new Domain.Entities.Category { Name = "Accesorios" },
+            new Domain.Entities.Category { Name = "Bebidas" });
+        await context.SaveChangesAsync();
+        var controller = CreateController(context);
+
+        var result = await controller.GetCategories(CancellationToken.None);
+
+        var categories = Assert.IsAssignableFrom<IReadOnlyCollection<CategoryDto>>(
+            Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Equal(
+            new[] { "Accesorios", "Bebidas", "Textiles" },
+            categories.Select(category => category.Name));
+    }
+
+    [Fact]
     public async Task CrudEndpoints_ReturnExpectedHttpResults()
     {
         await using var context = CreateContext();
@@ -69,6 +89,37 @@ public sealed class CategoryControllerTests
             category.CategoryId,
             CancellationToken.None);
         Assert.IsType<NotFoundObjectResult>(missingResult.Result);
+    }
+
+    [Fact]
+    public async Task UpdateCategory_WhenCategoryDoesNotExist_ReturnsNotFound()
+    {
+        await using var context = CreateContext();
+        var controller = CreateController(context);
+
+        var result = await controller.UpdateCategory(
+            404,
+            new UpdateCategoryRequestDto { Name = "Hogar" },
+            CancellationToken.None);
+
+        var notFound = Assert.IsType<NotFoundObjectResult>(result.Result);
+        Assert.Equal(
+            "CATEGORY_NOT_FOUND",
+            Assert.IsType<ApiErrorDto>(notFound.Value).Code);
+    }
+
+    [Fact]
+    public async Task DeleteCategory_WhenCategoryDoesNotExist_ReturnsNotFound()
+    {
+        await using var context = CreateContext();
+        var controller = CreateController(context);
+
+        var result = await controller.DeleteCategory(404, CancellationToken.None);
+
+        var notFound = Assert.IsType<NotFoundObjectResult>(result);
+        Assert.Equal(
+            "CATEGORY_NOT_FOUND",
+            Assert.IsType<ApiErrorDto>(notFound.Value).Code);
     }
 
     [Fact]
