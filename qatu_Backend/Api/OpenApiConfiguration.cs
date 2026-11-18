@@ -32,6 +32,7 @@ public static class OpenApiConfiguration
         | `GET /api/v1/users`, `GET /api/v1/users/{userId}` | Admin | Full user list with `role`/`q`/`page`/`limit` filters |
         | `PATCH /api/v1/users/{userId}` | Admin | Role change; invalid values return `400 INVALID_ROLE`, unknown users `404 USER_NOT_FOUND` |
         | `GET /api/v1/seller-requests` | Admin | Seller-request list with `status`/`page`/`limit` filters |
+        | `POST /api/v1/categories` | Admin | Creates a category; duplicate names return `409 CATEGORY_ALREADY_EXISTS` |
         | `GET /api/v1/dashboard/stats` | Admin | Marketplace metrics (`buyers`, `sellers`, `products`, `clients`) |
 
         A suspended account (`Users.IsActive = false`) or a suspended seller
