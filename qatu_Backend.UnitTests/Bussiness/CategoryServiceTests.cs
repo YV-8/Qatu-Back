@@ -97,6 +97,7 @@ public sealed class CategoryServiceTests
         public Category? Existing { get; init; }
         public Category? Current { get; init; }
         public Category? Created { get; private set; }
+        public Category? Removed { get; private set; }
         public string? LookupName { get; private set; }
 
         public Task<Category?> GetByIdAsync(

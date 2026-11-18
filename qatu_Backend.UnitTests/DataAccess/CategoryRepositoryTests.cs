@@ -15,8 +15,7 @@ public sealed class CategoryRepositoryTests
         using var context = new ApplicationDbContext(options);
         var repository = new CategoryRepository(context);
 
-        var category = await repository.AddAsync(new Category { Name = "Bebidas" });
-        await repository.SaveChangesAsync();
+        var category = await repository.CreateAsync(new Category { Name = "Bebidas" });
 
         var savedCategory = await repository.GetByIdAsync(category.CategoryId);
         Assert.NotNull(savedCategory);
@@ -35,5 +34,26 @@ public sealed class CategoryRepositoryTests
         await repository.SaveChangesAsync();
 
         Assert.Null(await repository.GetByIdAsync(category.CategoryId));
+    }
+
+    [Fact]
+    public async Task GetAllOrderedAsync_ReturnsCategoriesSortedByName()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var context = new ApplicationDbContext(options);
+        context.Categories.AddRange(
+            new Category { Name = "Textiles" },
+            new Category { Name = "Accesorios" },
+            new Category { Name = "Bebidas" });
+        await context.SaveChangesAsync();
+        var repository = new CategoryRepository(context);
+
+        var result = await repository.GetAllOrderedAsync();
+
+        Assert.Equal(
+            new[] { "Accesorios", "Bebidas", "Textiles" },
+            result.Select(category => category.Name));
     }
 }
