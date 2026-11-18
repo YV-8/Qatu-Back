@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using qatu_Backend.Api.Security;
 using qatu_Backend.Bussiness.Dtos;
