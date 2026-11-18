@@ -11,13 +11,13 @@ public interface ICategoryService
         int categoryId,
         CancellationToken cancellationToken = default);
 
-    Task<CategoryDto> CreateAsync(
-        string name,
+    Task<CategoryDto?> CreateAsync(
+        CreateCategoryRequestDto request,
         CancellationToken cancellationToken = default);
 
     Task<CategoryDto?> UpdateAsync(
         int categoryId,
-        string name,
+        UpdateCategoryRequestDto request,
         CancellationToken cancellationToken = default);
 
     Task<bool> DeleteAsync(

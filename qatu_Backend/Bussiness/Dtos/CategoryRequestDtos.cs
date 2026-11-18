@@ -8,6 +8,7 @@ public sealed record CreateCategoryRequestDto
     [Required]
     [StringLength(100)]
     [RegularExpression(@"string")]
+    [RegularExpression("string")]
     public required string Name { get; init; }
 }
 
@@ -17,5 +18,6 @@ public sealed record UpdateCategoryRequestDto
     [Required]
     [StringLength(100)]
     [RegularExpression(@"string")]
+    [RegularExpression("string*")]
     public required string Name { get; init; }
 }
