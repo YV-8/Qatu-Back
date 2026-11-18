@@ -20,6 +20,16 @@ public sealed class CategoryRepository : Repository<Category, int>, ICategoryRep
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<Category> CreateAsync(
+        Category category,
+        CancellationToken cancellationToken = default)
+    {
+        _context.Categories.Add(category);
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return category;
+    }
+
     public Task<Category?> GetByNameAsync(
         string name,
         CancellationToken cancellationToken = default)
