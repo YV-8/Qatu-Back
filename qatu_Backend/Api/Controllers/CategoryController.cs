@@ -18,6 +18,8 @@ public sealed class CategoryController : ControllerBase
     }
 
     [HttpGet]
+    [EndpointSummary("List categories")]
+    [EndpointDescription("Returns all categories ordered by name. This endpoint is public.")]
     [ProducesResponseType(
         typeof(IReadOnlyCollection<CategoryDto>),
         StatusCodes.Status200OK)]
@@ -29,6 +31,8 @@ public sealed class CategoryController : ControllerBase
     }
 
     [HttpGet("{categoryId:int}")]
+    [EndpointSummary("Get a category")]
+    [EndpointDescription("Returns a category by ID. This endpoint is public.")]
     [ProducesResponseType(typeof(CategoryDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<CategoryDto>> GetCategoryById(
@@ -48,8 +52,11 @@ public sealed class CategoryController : ControllerBase
 
     [HttpPost]
     [AuthorizeRoles(AppRole.Admin)]
+    [EndpointSummary("Create a category")]
+    [EndpointDescription("Creates a category. Requires the admin role.")]
     [ProducesResponseType(typeof(CategoryDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<CategoryDto>> CreateCategory(
         [FromBody] CreateCategoryRequestDto request,
         CancellationToken cancellationToken)
@@ -63,9 +70,12 @@ public sealed class CategoryController : ControllerBase
 
     [HttpPut("{categoryId:int}")]
     [AuthorizeRoles(AppRole.Admin)]
+    [EndpointSummary("Update a category")]
+    [EndpointDescription("Replaces a category's name. Requires the admin role.")]
     [ProducesResponseType(typeof(CategoryDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<CategoryDto>> UpdateCategory(
         int categoryId,
         [FromBody] UpdateCategoryRequestDto request,
@@ -87,6 +97,8 @@ public sealed class CategoryController : ControllerBase
 
     [HttpDelete("{categoryId:int}")]
     [AuthorizeRoles(AppRole.Admin)]
+    [EndpointSummary("Delete a category")]
+    [EndpointDescription("Deletes a category. Requires the admin role.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status404NotFound)]
