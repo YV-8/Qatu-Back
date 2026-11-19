@@ -19,6 +19,10 @@ public sealed class CategoryController : ControllerBase
     }
 
     [HttpGet]
+<<<<<<< HEAD
+=======
+    [AllowAnonymous]
+>>>>>>> 2463313 (Correction error)
     [EndpointSummary("List categories")]
     [EndpointDescription("Returns all categories ordered by name. This endpoint is public.")]
     [ProducesResponseType(
@@ -32,6 +36,10 @@ public sealed class CategoryController : ControllerBase
     }
 
     [HttpGet("{categoryId:int}")]
+<<<<<<< HEAD
+=======
+    [AllowAnonymous]
+>>>>>>> 2463313 (Correction error)
     [EndpointSummary("Get a category")]
     [EndpointDescription("Returns a category by ID. This endpoint is public.")]
     [ProducesResponseType(typeof(CategoryDto), StatusCodes.Status200OK)]
@@ -104,17 +112,7 @@ public sealed class CategoryController : ControllerBase
 
         var existingCategory = await _categoryService.GetByIdAsync(
             categoryId,
-            request,
             cancellationToken);
-        if (category is not null)
-        {
-            return Ok(category);
-        }
-
-        var existingCategory = await _categoryService.GetByIdAsync(
-            categoryId,
-            cancellationToken);
-        if (existingCategory is null)
         if (existingCategory is null)
         {
             return NotFound(new ApiErrorDto(
@@ -122,9 +120,6 @@ public sealed class CategoryController : ControllerBase
                 "The category does not exist."));
         }
 
-        return Conflict(new ApiErrorDto(
-            "CATEGORY_ALREADY_EXISTS",
-            "A category with this name already exists."));
         return Conflict(new ApiErrorDto(
             "CATEGORY_ALREADY_EXISTS",
             "A category with this name already exists."));
