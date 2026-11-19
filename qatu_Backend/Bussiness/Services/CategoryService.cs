@@ -2,7 +2,6 @@ using qatu_Backend.Bussiness.Dtos;
 using qatu_Backend.Bussiness.Interfaces;
 using qatu_Backend.Domain.Entities;
 using qatu_Backend.Domain.Interfaces;
-using qatu_Backend.Domain.Entities;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 
@@ -21,11 +20,14 @@ public sealed class CategoryService : ICategoryService
         CreateCategoryRequestDto request,
         CancellationToken cancellationToken = default)
     {
-        var text = (request.Name ?? string.Empty).Trim().ToLowerInvariant();
-        var first = text.Length == 0 ? string.Empty : StringInfo.GetNextTextElement(text);
-        var name = first.ToUpperInvariant() + text[first.Length..];
+        ArgumentNullException.ThrowIfNull(request);
+        var name = NormalizeName(request.Name);
         var normalizedRequest = new CreateCategoryRequestDto { Name = name };
-        Validator.ValidateObject(normalizedRequest, new ValidationContext(normalizedRequest), validateAllProperties: true);
+        Validator.ValidateObject(
+            normalizedRequest,
+            new ValidationContext(normalizedRequest),
+            validateAllProperties: true);
+
         var existing = await _categoryRepository.GetByNameAsync(name, cancellationToken);
         if (existing is not null)
         {

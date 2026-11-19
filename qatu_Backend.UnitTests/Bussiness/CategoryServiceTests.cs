@@ -163,6 +163,7 @@ public sealed class CategoryServiceTests
     private sealed class CategoryRepositoryStub : ICategoryRepository
     {
         public Category? Existing { get; init; }
+        public Category? Current { get; init; }
         public Category? Created { get; private set; }
         public Category? Removed { get; private set; }
         public string? LookupName { get; private set; }
@@ -183,6 +184,15 @@ public sealed class CategoryServiceTests
         {
             LookupName = name;
             return Task.FromResult(Existing);
+        }
+
+        public Task<Category> AddAsync(
+            Category category,
+            CancellationToken cancellationToken = default)
+        {
+            Created = category;
+            category.CategoryId = 1;
+            return Task.FromResult(category);
         }
 
         public Task<Category> CreateAsync(Category category, CancellationToken cancellationToken = default)
