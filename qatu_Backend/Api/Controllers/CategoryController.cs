@@ -56,13 +56,22 @@ public sealed class CategoryController : ControllerBase
     [EndpointSummary("Create a category")]
     [EndpointDescription("Creates a category. Requires the admin role.")]
     [ProducesResponseType(typeof(CategoryDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<CategoryDto>> CreateCategory(
         [FromBody] CreateCategoryRequestDto request,
         CancellationToken cancellationToken)
     {
-        var category = await _categoryService.CreateAsync(request.Name, cancellationToken);
+        var category = await _categoryService.CreateAsync(request, cancellationToken);
+        if (category is null)
+        {
+            return Conflict(new ApiErrorDto(
+                "CATEGORY_ALREADY_EXISTS",
+                "A category with this name already exists."));
+        }
+
         return CreatedAtAction(
             nameof(GetCategoryById),
             new { categoryId = category.CategoryId },
@@ -74,9 +83,11 @@ public sealed class CategoryController : ControllerBase
     [EndpointSummary("Update a category")]
     [EndpointDescription("Replaces a category's name. Requires the admin role.")]
     [ProducesResponseType(typeof(CategoryDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<CategoryDto>> UpdateCategory(
         int categoryId,
         [FromBody] UpdateCategoryRequestDto request,
@@ -84,16 +95,26 @@ public sealed class CategoryController : ControllerBase
     {
         var category = await _categoryService.UpdateAsync(
             categoryId,
-            request.Name,
+            request,
             cancellationToken);
-        if (category is null)
+        if (category is not null)
+        {
+            return Ok(category);
+        }
+
+        var existingCategory = await _categoryService.GetByIdAsync(
+            categoryId,
+            cancellationToken);
+        if (existingCategory is null)
         {
             return NotFound(new ApiErrorDto(
                 "CATEGORY_NOT_FOUND",
                 "The category does not exist."));
         }
 
-        return Ok(category);
+        return Conflict(new ApiErrorDto(
+            "CATEGORY_ALREADY_EXISTS",
+            "A category with this name already exists."));
     }
 
     [HttpDelete("{categoryId:int}")]

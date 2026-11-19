@@ -28,11 +28,31 @@ public sealed class CategoryControllerTests
         Assert.Equal(nameof(CategoryController.GetCategoryById), created.ActionName);
         Assert.Equal(category.CategoryId, created.RouteValues!["categoryId"]);
 
+        var duplicateCreateResult = await controller.CreateCategory(
+            new CreateCategoryRequestDto { Name = "bebidas" },
+            CancellationToken.None);
+        var createConflict = Assert.IsType<ConflictObjectResult>(duplicateCreateResult.Result);
+        Assert.Equal(
+            "CATEGORY_ALREADY_EXISTS",
+            Assert.IsType<ApiErrorDto>(createConflict.Value).Code);
+
         var getResult = await controller.GetCategoryById(
             category.CategoryId,
             CancellationToken.None);
         Assert.Equal(category.CategoryId, Assert.IsType<CategoryDto>(
             Assert.IsType<OkObjectResult>(getResult.Result).Value).CategoryId);
+
+        await controller.CreateCategory(
+            new CreateCategoryRequestDto { Name = "Accesorios" },
+            CancellationToken.None);
+        var duplicateUpdateResult = await controller.UpdateCategory(
+            category.CategoryId,
+            new UpdateCategoryRequestDto { Name = "ACCESORIOS" },
+            CancellationToken.None);
+        var updateConflict = Assert.IsType<ConflictObjectResult>(duplicateUpdateResult.Result);
+        Assert.Equal(
+            "CATEGORY_ALREADY_EXISTS",
+            Assert.IsType<ApiErrorDto>(updateConflict.Value).Code);
 
         var updateResult = await controller.UpdateCategory(
             category.CategoryId,
