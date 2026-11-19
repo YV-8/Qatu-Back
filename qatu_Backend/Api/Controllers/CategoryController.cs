@@ -1,6 +1,9 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using qatu_Backend.Api.Security;
 using qatu_Backend.Bussiness.Dtos;
 using qatu_Backend.Bussiness.Interfaces;
+using qatu_Backend.Domain.Enums;
 
 namespace qatu_Backend.Api.Controllers;
 
@@ -16,6 +19,7 @@ public sealed class CategoryController : ControllerBase
     }
 
     [HttpGet]
+    [AllowAnonymous]
     [ProducesResponseType(
         typeof(IReadOnlyCollection<CategoryDto>),
         StatusCodes.Status200OK)]
@@ -24,5 +28,26 @@ public sealed class CategoryController : ControllerBase
     {
         var categories = await _categoryService.GetAllAsync(cancellationToken);
         return Ok(categories);
+    }
+
+    [HttpPost]
+    [AuthorizeRoles(AppRole.Admin)]
+    [ProducesResponseType(typeof(CategoryDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(AuthErrorEnvelope), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<CategoryDto>> CreateCategory(
+        [FromBody] CreateCategoryRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var category = await _categoryService.CreateAsync(request, cancellationToken);
+        if (category is null)
+        {
+            return Conflict(new ApiErrorDto(
+                "CATEGORY_ALREADY_EXISTS", "A category with this name already exists."));
+        }
+
+        return StatusCode(StatusCodes.Status201Created, category);
     }
 }
