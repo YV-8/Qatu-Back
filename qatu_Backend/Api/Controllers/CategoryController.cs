@@ -105,17 +105,7 @@ public sealed class CategoryController : ControllerBase
 
         var existingCategory = await _categoryService.GetByIdAsync(
             categoryId,
-            request,
             cancellationToken);
-        if (category is not null)
-        {
-            return Ok(category);
-        }
-
-        var existingCategory = await _categoryService.GetByIdAsync(
-            categoryId,
-            cancellationToken);
-        if (existingCategory is null)
         if (existingCategory is null)
         {
             return NotFound(new ApiErrorDto(
@@ -123,9 +113,6 @@ public sealed class CategoryController : ControllerBase
                 "The category does not exist."));
         }
 
-        return Conflict(new ApiErrorDto(
-            "CATEGORY_ALREADY_EXISTS",
-            "A category with this name already exists."));
         return Conflict(new ApiErrorDto(
             "CATEGORY_ALREADY_EXISTS",
             "A category with this name already exists."));
