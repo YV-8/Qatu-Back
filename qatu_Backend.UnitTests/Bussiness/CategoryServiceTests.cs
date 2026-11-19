@@ -1,5 +1,6 @@
 using qatu_Backend.Bussiness.Dtos;
 using qatu_Backend.Bussiness.Services;
+using qatu_Backend.Bussiness.Validation;
 using qatu_Backend.Domain.Entities;
 using qatu_Backend.Domain.Interfaces;
 
@@ -7,6 +8,19 @@ namespace qatu_Backend.UnitTests.Bussiness;
 
 public sealed class CategoryServiceTests
 {
+    [Theory]
+    [InlineData(" \t ", false)]
+    [InlineData("  Crafts ", true)]
+    [InlineData(null, true)]
+    public void NotOnlyWhitespaceAttribute_ValidatesNonWhitespaceText(
+        string? value,
+        bool expected)
+    {
+        var attribute = new NotOnlyWhitespaceAttribute();
+
+        Assert.Equal(expected, attribute.IsValid(value));
+    }
+
     [Theory]
     [InlineData(" aRTESANÍAS ", "Artesanías")]
     [InlineData("HOGAR Y COCINA", "Hogar y cocina")]

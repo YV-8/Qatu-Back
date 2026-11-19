@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using qatu_Backend.Bussiness.Validation;
 
 namespace qatu_Backend.Bussiness.Dtos;
 
@@ -7,7 +8,7 @@ public sealed record CreateCategoryRequestDto
 {
     [Required]
     [StringLength(100)]
-    [RegularExpression("string")]
+    [NotOnlyWhitespace]
     public required string Name { get; init; }
 }
 
@@ -16,6 +17,6 @@ public sealed record UpdateCategoryRequestDto
 {
     [Required]
     [StringLength(100)]
-    [RegularExpression("string*")]
+    [NotOnlyWhitespace]
     public required string Name { get; init; }
 }
