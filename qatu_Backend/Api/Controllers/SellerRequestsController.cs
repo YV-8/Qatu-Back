@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using qatu_Backend.Api.Security;
 using qatu_Backend.Bussiness.Dtos;
@@ -12,6 +13,7 @@ namespace qatu_Backend.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/seller-requests")]
+[EnableRateLimiting(RateLimitPolicyNames.SellerRequests)]
 public sealed class SellerRequestsController : ControllerBase
 {
     private readonly ApplicationDbContext _db;
