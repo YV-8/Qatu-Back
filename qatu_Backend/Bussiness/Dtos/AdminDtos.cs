@@ -5,8 +5,26 @@ public sealed class SellerRequestDto
     public int Id { get; init; }
     public Guid UserId { get; init; }
     public string UserName { get; init; } = string.Empty;
+    public string Title { get; init; } = string.Empty;
+    public string PhoneNumber { get; init; } = string.Empty;
+    public string Description { get; init; } = string.Empty;
+    public required IReadOnlyCollection<SellerSocialNetworkDto> SocialNetworks { get; init; }
     public DateTime DateRequest { get; init; }
     public string Status { get; init; } = "PENDING";
+}
+
+public sealed class CreateSellerRequestDto
+{
+    public string? Title { get; init; }
+    public string? PhoneNumber { get; init; }
+    public string? Description { get; init; }
+    public IReadOnlyCollection<SellerSocialNetworkDto>? SocialNetworks { get; init; }
+}
+
+public sealed class SellerSocialNetworkDto
+{
+    public string? Name { get; init; }
+    public string? Url { get; init; }
 }
 
 public sealed class SellerRequestPageDto

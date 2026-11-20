@@ -257,10 +257,20 @@ namespace qatu_Backend.DataAccess.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
+                    b.Property<string>("PhoneNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
@@ -292,6 +302,11 @@ namespace qatu_Backend.DataAccess.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
+                    b.Property<string>("PhoneNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
                     b.Property<string>("ReviewNote")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
@@ -307,6 +322,11 @@ namespace qatu_Backend.DataAccess.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(1);
 
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
@@ -320,6 +340,72 @@ namespace qatu_Backend.DataAccess.Migrations
                         .HasFilter("\"Status\" = 1");
 
                     b.ToTable("SellerRequests", (string)null);
+                });
+
+            modelBuilder.Entity("qatu_Backend.Domain.Entities.SellerRequestSocialNetwork", b =>
+                {
+                    b.Property<int>("SellerRequestSocialNetworkId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("SellerRequestSocialNetworkId"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("SellerRequestId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.HasKey("SellerRequestSocialNetworkId");
+
+                    b.HasIndex("SellerRequestId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("UX_SellerRequestSocialNetworks_Request_Name");
+
+                    b.ToTable("SellerRequestSocialNetworks", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SellerRequestSocialNetworks_Name", "\"Name\" IN ('Facebook','Instagram','TikTok','X')");
+                        });
+                });
+
+            modelBuilder.Entity("qatu_Backend.Domain.Entities.SellerSocialNetwork", b =>
+                {
+                    b.Property<int>("SellerSocialNetworkId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("SellerSocialNetworkId"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("SellerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.HasKey("SellerSocialNetworkId");
+
+                    b.HasIndex("SellerId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("UX_SellerSocialNetworks_Seller_Name");
+
+                    b.ToTable("SellerSocialNetworks", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SellerSocialNetworks_Name", "\"Name\" IN ('Facebook','Instagram','TikTok','X')");
+                        });
                 });
 
             modelBuilder.Entity("qatu_Backend.Domain.Entities.User", b =>
@@ -488,6 +574,28 @@ namespace qatu_Backend.DataAccess.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("qatu_Backend.Domain.Entities.SellerRequestSocialNetwork", b =>
+                {
+                    b.HasOne("qatu_Backend.Domain.Entities.SellerRequest", "SellerRequest")
+                        .WithMany("SocialNetworks")
+                        .HasForeignKey("SellerRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SellerRequest");
+                });
+
+            modelBuilder.Entity("qatu_Backend.Domain.Entities.SellerSocialNetwork", b =>
+                {
+                    b.HasOne("qatu_Backend.Domain.Entities.SellerProfile", "Seller")
+                        .WithMany("SocialNetworks")
+                        .HasForeignKey("SellerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Seller");
+                });
+
             modelBuilder.Entity("qatu_Backend.Domain.Entities.Order", b =>
                 {
                     b.Navigation("Items");
@@ -503,6 +611,13 @@ namespace qatu_Backend.DataAccess.Migrations
             modelBuilder.Entity("qatu_Backend.Domain.Entities.SellerProfile", b =>
                 {
                     b.Navigation("Products");
+
+                    b.Navigation("SocialNetworks");
+                });
+
+            modelBuilder.Entity("qatu_Backend.Domain.Entities.SellerRequest", b =>
+                {
+                    b.Navigation("SocialNetworks");
                 });
 
             modelBuilder.Entity("qatu_Backend.Domain.Entities.User", b =>

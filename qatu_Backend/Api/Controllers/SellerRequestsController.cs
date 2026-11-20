@@ -2,17 +2,34 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using qatu_Backend.Api.Security;
 using qatu_Backend.Bussiness.Dtos;
+using qatu_Backend.Bussiness.Interfaces;
+using qatu_Backend.Bussiness.Services;
 using qatu_Backend.DataAccess.Repositories;
+using qatu_Backend.Domain.Entities;
 using qatu_Backend.Domain.Enums;
 
 namespace qatu_Backend.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/seller-requests")]
-[AuthorizeRoles(AppRole.Admin)]
-public sealed class SellerRequestsController(ApplicationDbContext db) : ControllerBase
+public sealed class SellerRequestsController : ControllerBase
 {
+    private readonly ApplicationDbContext _db;
+    private readonly ICallerResolver? _callerResolver;
+    private readonly ISellerRequestService? _sellerRequestService;
+
+    public SellerRequestsController(
+        ApplicationDbContext db,
+        ICallerResolver? callerResolver = null,
+        ISellerRequestService? sellerRequestService = null)
+    {
+        _db = db;
+        _callerResolver = callerResolver;
+        _sellerRequestService = sellerRequestService;
+    }
+
     [HttpGet]
+    [AuthorizeRoles(AppRole.Admin)]
     [ProducesResponseType(typeof(SellerRequestPageDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> List(
@@ -24,7 +41,7 @@ public sealed class SellerRequestsController(ApplicationDbContext db) : Controll
         page = Math.Max(page, 1);
         limit = Math.Clamp(limit, 1, 100);
 
-        IQueryable<Domain.Entities.SellerRequest> query = db.SellerRequests
+        IQueryable<SellerRequest> query = _db.SellerRequests
             .AsNoTracking()
             .Include(request => request.User);
 
@@ -52,7 +69,15 @@ public sealed class SellerRequestsController(ApplicationDbContext db) : Controll
                 request.UserId,
                 request.User.DisplayName,
                 request.CreatedAt,
-                request.Status
+                request.Title,
+                request.PhoneNumber,
+                request.Description,
+                request.Status,
+                SocialNetworks = request.SocialNetworks.Select(network => new
+                {
+                    network.Name,
+                    network.Url
+                }).ToList()
             })
             .ToListAsync(cancellationToken);
 
@@ -61,6 +86,14 @@ public sealed class SellerRequestsController(ApplicationDbContext db) : Controll
             Id = row.SellerRequestId,
             UserId = row.UserId,
             UserName = row.DisplayName,
+            Title = row.Title,
+            PhoneNumber = row.PhoneNumber,
+            Description = row.Description,
+            SocialNetworks = row.SocialNetworks.Select(network => new SellerSocialNetworkDto
+            {
+                Name = network.Name.ToString(),
+                Url = network.Url
+            }).ToList(),
             DateRequest = row.CreatedAt,
             Status = row.Status.ToString().ToUpperInvariant()
         }).ToList();
@@ -75,5 +108,57 @@ public sealed class SellerRequestsController(ApplicationDbContext db) : Controll
                 Total = total
             }
         });
+    }
+
+    [HttpPost]
+    [AuthorizeRoles(AppRole.Buyer)]
+    [ProducesResponseType(typeof(SellerRequestDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Create(
+        CreateSellerRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        if (_callerResolver is null || _sellerRequestService is null)
+        {
+            throw new InvalidOperationException(
+                "Seller request creation requires authentication and business services.");
+        }
+
+        var resolution = await _callerResolver.ResolveAsync(cancellationToken);
+        if (resolution.Denial is not null)
+        {
+            return StatusCode(
+                resolution.Denial.StatusCode,
+                new ApiErrorDto(resolution.Denial.Code, resolution.Denial.Message));
+        }
+
+        var caller = resolution.Caller!;
+        try
+        {
+            var result = await _sellerRequestService.CreateAsync(
+                caller.UserId,
+                caller.DisplayName,
+                request.Title!,
+                request.PhoneNumber!,
+                request.Description!,
+                request.SocialNetworks,
+                cancellationToken);
+
+            return StatusCode(StatusCodes.Status201Created, result);
+        }
+        catch (InvalidSellerRequestException ex)
+        {
+            return UnprocessableEntity(new ApiErrorDto(
+                Code: ex.Code,
+                Message: ex.Message,
+                Details: ex.Details));
+        }
+        catch (SellerRequestConflictException ex)
+        {
+            return Conflict(new ApiErrorDto(
+            Code: ex.Code,
+            Message: ex.Message));
+        }
     }
 }
