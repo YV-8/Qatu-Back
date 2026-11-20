@@ -1,9 +1,6 @@
 services:
   backend:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: final
+    image: registry.gitlab.com/jala-university1/cohort-5/es.cssd-245.ga.t2.26.m2/sb/capstone/group-b/qatu_bakend:latest
     restart: unless-stopped
     ports:
       - "${APP_PORT}:8080"
@@ -21,10 +18,7 @@ services:
       - back-end
 
   migrations:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: migrations
+    image: registry.gitlab.com/jala-university1/cohort-5/es.cssd-245.ga.t2.26.m2/sb/capstone/group-b/qatu_bakend:latest
     restart: "no"
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
