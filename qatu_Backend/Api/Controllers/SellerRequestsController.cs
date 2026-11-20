@@ -34,6 +34,7 @@ public sealed class SellerRequestsController : ControllerBase
     [AuthorizeRoles(AppRole.Admin)]
     [ProducesResponseType(typeof(SellerRequestPageDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(AuthErrorEnvelope), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> List(
         [FromQuery] string? status,
         [FromQuery] int page = 1,
@@ -117,6 +118,7 @@ public sealed class SellerRequestsController : ControllerBase
     [ProducesResponseType(typeof(SellerRequestDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(AuthErrorEnvelope), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> Create(
         CreateSellerRequestDto request,
         CancellationToken cancellationToken)

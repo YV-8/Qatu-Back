@@ -34,6 +34,29 @@ public static class OpenApiConfiguration
         | `GET /api/v1/seller-requests` | Admin | Seller-request list with `status`/`page`/`limit` filters |
         | `POST /api/v1/categories` | Admin | Creates a category; duplicate names return `409 CATEGORY_ALREADY_EXISTS` |
         | `GET /api/v1/dashboard/stats` | Admin | Marketplace metrics (`buyers`, `sellers`, `products`, `clients`) |
+        | `GET /api/v1/admin/metrics/users` | Admin | `{ activeSellers, registeredUsers, buyersWithOrders }` |
+        | `POST /api/v1/ratings` | Buyer | Rates an owned ordered item; a second rating returns `409 ALREADY_RATED`, a foreign item `404 ORDER_ITEM_NOT_FOUND` |
+        | `GET /api/v1/products/{productId}/rating-eligibility` | Buyer | Returns `{ productId, canRate, existingRating }` for the caller |
+        | `POST /api/v1/seller-reviews` | Buyer | Reviews a seller from an owned order; a second review returns `409 ALREADY_REVIEWED`, a foreign order `404 ORDER_NOT_FOUND` |
+
+        ### Rate limits
+
+        Sensitive endpoints partition per authenticated user (`sub`), falling back
+        to the caller IP for anonymous traffic. Exceeding a window returns `429`
+        with a `Retry-After` header and the standard error envelope.
+
+        | Policy | Default limit | Endpoints |
+        |---|---|---|
+        | `comments` | 5/min | comments (module pending) |
+        | `orders` | 10/min | orders (module pending) |
+        | `support` | 5/min | support (module pending) |
+        | `seller-requests` | 10/min | `/api/v1/seller-requests` |
+        | `auth-login` | 10/min | `POST /api/v1/auth/login` |
+
+        Limits are configuration driven (`RateLimiting:*` in `appsettings`).
+        Every response except OpenAPI/Swagger also carries `X-Content-Type-Options`,
+        `X-Frame-Options`, `Referrer-Policy`, `Content-Security-Policy`,
+        `Cross-Origin-Resource-Policy` and `Permissions-Policy`.
 
         A suspended account (`Users.IsActive = false`) or a suspended seller
         profile receives `403 ACCOUNT_SUSPENDED` even with a valid token. A caller
@@ -98,7 +121,8 @@ public static class OpenApiConfiguration
                         ["code"] = new OpenApiSchema
                         {
                             Type = JsonSchemaType.String,
-                            Description = "FORBIDDEN_ROLE or ACCOUNT_SUSPENDED."
+                            Description =
+                                "FORBIDDEN_ROLE, ACCOUNT_SUSPENDED or RATE_LIMITED."
                         },
                         ["message"] = new OpenApiSchema
                         {

@@ -22,6 +22,7 @@ public sealed class AuthController(
     [EnableRateLimiting(RateLimitPolicyNames.AuthLogin)]
     [ProducesResponseType(typeof(LoginResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(AuthErrorEnvelope), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> Login(
         LoginRequestDto request,
         CancellationToken cancellationToken)
