@@ -152,6 +152,9 @@ public sealed class AuthorizationPipelineTests
     [InlineData("GET", "/api/v1/users", CallerTestData.ApprovedSellerSubject, 403)]
     [InlineData("GET", "/api/v1/dashboard/stats", CallerTestData.BuyerSubject, 403)]
     [InlineData("GET", "/api/v1/seller-requests", CallerTestData.ApprovedSellerSubject, 403)]
+    [InlineData("GET", "/api/v1/admin/metrics/users", null, 401)]
+    [InlineData("GET", "/api/v1/admin/metrics/users", CallerTestData.BuyerSubject, 403)]
+    [InlineData("GET", "/api/v1/admin/metrics/users", CallerTestData.ApprovedSellerSubject, 403)]
     public async Task RealEndpoint_WithoutRequiredRole_RejectsBeforeAction(
         string method, string path, string? subject, int expectedStatus)
     {
@@ -185,6 +188,7 @@ public sealed class AuthorizationPipelineTests
     [InlineData("/api/v1/users", CallerTestData.AdminSubject)]
     [InlineData("/api/v1/dashboard/stats", CallerTestData.AdminSubject)]
     [InlineData("/api/v1/seller-requests", CallerTestData.AdminSubject)]
+    [InlineData("/api/v1/admin/metrics/users", CallerTestData.AdminSubject)]
     [InlineData("/api/v1/seller/products", CallerTestData.ApprovedSellerSubject)]
     public async Task RealEndpoint_WithRequiredRole_Returns200(string path, string subject)
     {

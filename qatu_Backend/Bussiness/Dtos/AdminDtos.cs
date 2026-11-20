@@ -46,3 +46,10 @@ public sealed class DashboardStatsDto
     public int Products { get; init; }
     public int Clients { get; init; }
 }
+
+public sealed class AdminUserMetricsDto
+{
+    public int ActiveSellers { get; init; }
+    public int RegisteredUsers { get; init; }
+    public int BuyersWithOrders { get; init; }
+}
