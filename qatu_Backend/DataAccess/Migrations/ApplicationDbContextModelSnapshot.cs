@@ -221,6 +221,9 @@ namespace qatu_Backend.DataAccess.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("OrderItemId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("ProductId")
                         .HasColumnType("integer");
 
@@ -235,11 +238,15 @@ namespace qatu_Backend.DataAccess.Migrations
 
                     b.HasKey("ProductRatingId");
 
+                    b.HasIndex("OrderItemId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ProductRatings_OrderItem")
+                        .HasFilter("\"OrderItemId\" IS NOT NULL");
+
                     b.HasIndex("ProductId");
 
                     b.HasIndex("UserId", "ProductId")
-                        .IsUnique()
-                        .HasDatabaseName("UX_ProductRatings_User_Product");
+                        .HasDatabaseName("IX_ProductRatings_User_Product");
 
                     b.ToTable("ProductRatings", null, t =>
                         {
@@ -372,6 +379,54 @@ namespace qatu_Backend.DataAccess.Migrations
                     b.ToTable("SellerRequestSocialNetworks", null, t =>
                         {
                             t.HasCheckConstraint("CK_SellerRequestSocialNetworks_Name", "\"Name\" IN ('Facebook','Instagram','TikTok','X')");
+                        });
+                });
+
+            modelBuilder.Entity("qatu_Backend.Domain.Entities.SellerReview", b =>
+                {
+                    b.Property<int>("SellerReviewId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("SellerReviewId"));
+
+                    b.Property<Guid>("BuyerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("SellerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("SellerReviewId");
+
+                    b.HasIndex("BuyerId")
+                        .HasDatabaseName("IX_SellerReviews_BuyerId");
+
+                    b.HasIndex("SellerId")
+                        .HasDatabaseName("IX_SellerReviews_SellerId");
+
+                    b.HasIndex("OrderId", "SellerId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_SellerReviews_Order_Seller");
+
+                    b.ToTable("SellerReviews", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SellerReviews_Rating", "\"Rating\" BETWEEN 1 AND 5");
                         });
                 });
 
@@ -528,6 +583,11 @@ namespace qatu_Backend.DataAccess.Migrations
 
             modelBuilder.Entity("qatu_Backend.Domain.Entities.ProductRating", b =>
                 {
+                    b.HasOne("qatu_Backend.Domain.Entities.OrderItem", "OrderItem")
+                        .WithMany()
+                        .HasForeignKey("OrderItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("qatu_Backend.Domain.Entities.Product", "Product")
                         .WithMany("Ratings")
                         .HasForeignKey("ProductId")
@@ -539,6 +599,8 @@ namespace qatu_Backend.DataAccess.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("OrderItem");
 
                     b.Navigation("Product");
 
@@ -583,6 +645,33 @@ namespace qatu_Backend.DataAccess.Migrations
                         .IsRequired();
 
                     b.Navigation("SellerRequest");
+                });
+
+            modelBuilder.Entity("qatu_Backend.Domain.Entities.SellerReview", b =>
+                {
+                    b.HasOne("qatu_Backend.Domain.Entities.User", "Buyer")
+                        .WithMany()
+                        .HasForeignKey("BuyerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("qatu_Backend.Domain.Entities.Order", "Order")
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("qatu_Backend.Domain.Entities.SellerProfile", "Seller")
+                        .WithMany()
+                        .HasForeignKey("SellerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Buyer");
+
+                    b.Navigation("Order");
+
+                    b.Navigation("Seller");
                 });
 
             modelBuilder.Entity("qatu_Backend.Domain.Entities.SellerSocialNetwork", b =>

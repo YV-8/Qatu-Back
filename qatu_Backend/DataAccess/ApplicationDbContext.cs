@@ -22,6 +22,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<SellerRequestSocialNetwork> SellerRequestSocialNetworks { get; set; }
     public DbSet<Order> Orders { get; set; }
     public DbSet<OrderItem> OrderItems { get; set; }
+    public DbSet<SellerReview> SellerReviews { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -131,11 +132,67 @@ public class ApplicationDbContext : DbContext
                 .HasForeignKey(e => e.ProductId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            entity.HasIndex(e => new { e.UserId, e.ProductId })
-                .HasDatabaseName("UX_ProductRatings_User_Product")
+            entity.HasOne(e => e.OrderItem)
+                .WithMany()
+                .HasForeignKey(e => e.OrderItemId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // One product rating per ordered item. Legacy ratings created before
+            // the purchase link existed keep a null OrderItemId and are exempt.
+            entity.HasIndex(e => e.OrderItemId)
+                .HasDatabaseName("UX_ProductRatings_OrderItem")
+                .HasFilter("\"OrderItemId\" IS NOT NULL")
                 .IsUnique();
 
+            entity.HasIndex(e => new { e.UserId, e.ProductId })
+                .HasDatabaseName("IX_ProductRatings_User_Product");
+
             entity.HasIndex(e => e.ProductId);
+        });
+
+        modelBuilder.Entity<SellerReview>(entity =>
+        {
+            entity.ToTable("SellerReviews", table =>
+                table.HasCheckConstraint(
+                    "CK_SellerReviews_Rating",
+                    "\"Rating\" BETWEEN 1 AND 5"));
+
+            entity.HasKey(e => e.SellerReviewId);
+
+            entity.Property(e => e.Rating)
+                .IsRequired();
+
+            entity.Property(e => e.Comment)
+                .HasMaxLength(1000);
+
+            entity.Property(e => e.CreatedAt)
+                .IsRequired();
+
+            entity.HasOne(e => e.Order)
+                .WithMany()
+                .HasForeignKey(e => e.OrderId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Seller)
+                .WithMany()
+                .HasForeignKey(e => e.SellerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Buyer)
+                .WithMany()
+                .HasForeignKey(e => e.BuyerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // One merchant review per order and seller.
+            entity.HasIndex(e => new { e.OrderId, e.SellerId })
+                .HasDatabaseName("UX_SellerReviews_Order_Seller")
+                .IsUnique();
+
+            entity.HasIndex(e => e.SellerId)
+                .HasDatabaseName("IX_SellerReviews_SellerId");
+
+            entity.HasIndex(e => e.BuyerId)
+                .HasDatabaseName("IX_SellerReviews_BuyerId");
         });
 
         modelBuilder.Entity<User>(entity =>
