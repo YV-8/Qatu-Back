@@ -47,14 +47,21 @@ coverage-job:
         --collect:"XPlat Code Coverage" \
         --results-directory ./TestResults
     - |
-      COVERAGE_FILE=$(find ./TestResults -name "coverage.cobertura.xml" | head -n 1)
+      COVERAGE_FILE=$(find ./TestResults -name "coverage.cobertura.xml" -print -quit)
       if [ -z "$COVERAGE_FILE" ]; then
         echo "Error: coverage.cobertura.xml was not generated."
         exit 1
       fi
-      LINE_RATE=$(grep -o 'line-rate="[0-9.]*"' "$COVERAGE_FILE" | head -n 1 | cut -d'"' -f2)
-      BRANCH_RATE=$(grep -o 'branch-rate="[0-9.]*"' "$COVERAGE_FILE" | head -n 1 | cut -d'"' -f2)
-      awk -v lr="$LINE_RATE" -v br="$BRANCH_RATE" 'BEGIN { printf "Total Line Coverage: %.2f%%\nTotal Branch Coverage: %.2f%%\n", lr * 100, br * 100 }'
+      awk '
+        /<coverage / {
+          for (i = 1; i <= NF; i++) {
+            if ($i ~ /^line-rate=/) { gsub(/[^0-9.]/, "", $i); lr = $i }
+            if ($i ~ /^branch-rate=/) { gsub(/[^0-9.]/, "", $i); br = $i }
+          }
+          printf "Total Line Coverage: %.2f%%\nTotal Branch Coverage: %.2f%%\n", lr * 100, br * 100
+          exit
+        }
+      ' "$COVERAGE_FILE"
   coverage: '/Total Line Coverage:\s*(\d+(?:\.\d+)?)%/'
   artifacts:
     when: always
