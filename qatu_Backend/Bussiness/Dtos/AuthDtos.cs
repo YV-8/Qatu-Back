@@ -37,6 +37,28 @@ public sealed class UserPageDto
     public required PaginationMetaDto Meta { get; init; }
 }
 
+/// <summary>Represents the authenticated user's complete profile.</summary>
+public sealed record CurrentUserProfileDto(
+    Guid Id,
+    string DisplayName,
+    string Role,
+    string? Email,
+    string? PhoneNumber,
+    string? AvatarUrl,
+    bool IsActive,
+    bool IsSeller,
+    DateTimeOffset CreatedAt,
+    SellerStoreDto? Store);
+
+/// <summary>Represents the seller store associated with a user.</summary>
+public sealed record SellerStoreDto(
+    Guid Id,
+    string Title,
+    string PhoneNumber,
+    string? Description,
+    string Status,
+    IReadOnlyCollection<SellerSocialNetworkDto> SocialNetworks);
+
 public sealed class PaginationMetaDto
 {
     public int Page { get; init; }
