@@ -19,10 +19,7 @@ public sealed class CategoryController : ControllerBase
     }
 
     [HttpGet]
-<<<<<<< HEAD
-=======
     [AllowAnonymous]
->>>>>>> 2463313 (Correction error)
     [EndpointSummary("List categories")]
     [EndpointDescription("Returns all categories ordered by name. This endpoint is public.")]
     [ProducesResponseType(
@@ -36,10 +33,7 @@ public sealed class CategoryController : ControllerBase
     }
 
     [HttpGet("{categoryId:int}")]
-<<<<<<< HEAD
-=======
     [AllowAnonymous]
->>>>>>> 2463313 (Correction error)
     [EndpointSummary("Get a category")]
     [EndpointDescription("Returns a category by ID. This endpoint is public.")]
     [ProducesResponseType(typeof(CategoryDto), StatusCodes.Status200OK)]
