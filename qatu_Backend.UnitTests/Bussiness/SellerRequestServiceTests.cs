@@ -10,6 +10,58 @@ namespace qatu_Backend.UnitTests.Bussiness;
 public sealed class SellerRequestServiceTests
 {
     [Fact]
+    public async Task GetMineAsync_ReturnsLatestRequestWithNetworks()
+    {
+        await using var database = CreateDatabase();
+        var buyer = await AddBuyerAsync(database);
+        database.SellerRequests.AddRange(
+            new SellerRequest
+            {
+                UserId = buyer.UserId,
+                Description = "Older request",
+                Status = SellerRequestStatus.Rejected,
+                CreatedAt = DateTime.UtcNow.AddDays(-1)
+            },
+            new SellerRequest
+            {
+                UserId = buyer.UserId,
+                Title = "Newest Store",
+                PhoneNumber = "+591 70000000",
+                Description = "Newest request",
+                Status = SellerRequestStatus.Pending,
+                SocialNetworks =
+                [
+                    new SellerRequestSocialNetwork
+                    {
+                        Name = SocialNetworkName.Instagram,
+                        Url = "https://instagram.com/newest"
+                    }
+                ]
+            });
+        await database.SaveChangesAsync();
+
+        var result = await new SellerRequestService(database)
+            .GetMineAsync(buyer.UserId);
+
+        Assert.NotNull(result);
+        Assert.Equal("Newest Store", result.Title);
+        Assert.Equal("PENDING", result.Status);
+        Assert.Equal("Instagram", Assert.Single(result.SocialNetworks).Name);
+    }
+
+    [Fact]
+    public async Task GetMineAsync_WithoutRequests_ReturnsNull()
+    {
+        await using var database = CreateDatabase();
+        var buyer = await AddBuyerAsync(database);
+
+        var result = await new SellerRequestService(database)
+            .GetMineAsync(buyer.UserId);
+
+        Assert.Null(result);
+    }
+
+    [Fact]
     public async Task CreateAsync_SavesAllFieldsAsPending()
     {
         await using var database = CreateDatabase();

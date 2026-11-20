@@ -12,6 +12,21 @@ namespace qatu_Backend.Bussiness.Services;
 public sealed class SellerRequestService(ApplicationDbContext db)
     : ISellerRequestService
 {
+    public async Task<SellerRequestDto?> GetMineAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        var request = await db.SellerRequests
+            .AsNoTracking()
+            .Include(existing => existing.User)
+            .Include(existing => existing.SocialNetworks)
+            .Where(existing => existing.UserId == userId)
+            .OrderByDescending(existing => existing.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return request is null ? null : Map(request, request.User.DisplayName);
+    }
+
     public async Task<SellerRequestDto> CreateAsync(
         Guid userId,
         string userName,

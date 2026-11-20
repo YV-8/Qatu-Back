@@ -1,8 +1,11 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using qatu_Backend.Api.Controllers;
+using qatu_Backend.Api.Security;
 using qatu_Backend.Bussiness.Dtos;
+using qatu_Backend.Bussiness.Services;
 using qatu_Backend.DataAccess.Repositories;
 using qatu_Backend.Domain.Entities;
 using qatu_Backend.Domain.Enums;
@@ -11,6 +14,38 @@ namespace qatu_Backend.UnitTests.Controllers;
 
 public sealed class SellerRequestsControllerTests
 {
+    [Fact]
+    public async Task Mine_ReturnsOnlyAuthenticatedUsersRequest()
+    {
+        await using var database = await CreateDatabaseAsync();
+        var httpContext = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity(
+                [new Claim("sub", "sub-older")],
+                "Test"))
+        };
+        var resolver = new CallerResolver(
+            new HttpContextAccessor { HttpContext = httpContext },
+            new UserRepository(database));
+        var controller = new SellerRequestsController(
+            database,
+            resolver,
+            new SellerRequestService(database))
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = httpContext
+            }
+        };
+
+        var result = await controller.Mine(CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(result);
+        var request = Assert.IsType<SellerRequestDto>(ok.Value);
+        Assert.Equal("Older Requester", request.UserName);
+        Assert.Equal("PENDING", request.Status);
+    }
+
     [Fact]
     public async Task List_ReturnsNewestFirstWithUppercaseStatusAndMeta()
     {
