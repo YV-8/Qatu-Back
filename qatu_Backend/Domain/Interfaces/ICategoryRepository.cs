@@ -2,7 +2,7 @@ using qatu_Backend.Domain.Entities;
 
 namespace qatu_Backend.Domain.Interfaces;
 
-public interface ICategoryRepository
+public interface ICategoryRepository : IRepository<Category, int>
 {
     Task<IReadOnlyCollection<Category>> GetAllOrderedAsync(
         CancellationToken cancellationToken = default
@@ -15,4 +15,6 @@ public interface ICategoryRepository
         string name,
         CancellationToken cancellationToken = default
     );
+
+    Task SaveChangesAsync(CancellationToken cancellationToken = default);
 }

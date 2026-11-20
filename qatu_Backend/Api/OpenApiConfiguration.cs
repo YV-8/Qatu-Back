@@ -22,7 +22,7 @@ public static class OpenApiConfiguration
 
         | Endpoint | Required role | Ownership rule |
         |---|---|---|
-        | `GET /api/v1/Products`, `GET /api/v1/products/{productId}`, `GET /api/v1/categories` | Public | — |
+        | `GET /api/v1/Products`, `GET /api/v1/products/{productId}` | Public | — |
         | `POST /api/v1/auth/login` | Public | Returns `{ token, user }`; wrong credentials return `401 INVALID_CREDENTIALS` |
         | `GET /api/v1/me` | Authenticated | Only the caller's own profile |
         | `GET /api/v1/seller/products`, `POST /api/v1/seller/products` | Seller | Only the caller's products |

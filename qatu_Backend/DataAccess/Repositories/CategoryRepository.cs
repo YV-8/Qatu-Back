@@ -4,13 +4,11 @@ using qatu_Backend.Domain.Interfaces;
 
 namespace qatu_Backend.DataAccess.Repositories;
 
-public sealed class CategoryRepository : ICategoryRepository
+public sealed class CategoryRepository : Repository<Category, int>, ICategoryRepository
 {
-    private readonly ApplicationDbContext _context;
-
     public CategoryRepository(ApplicationDbContext context)
+        : base(context)
     {
-        _context = context;
     }
 
     public async Task<IReadOnlyCollection<Category>> GetAllOrderedAsync(
@@ -41,5 +39,10 @@ public sealed class CategoryRepository : ICategoryRepository
             .FirstOrDefaultAsync(
                 category => category.Name == name,
                 cancellationToken);
+    }
+
+    public Task SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        return _context.SaveChangesAsync(cancellationToken);
     }
 }
