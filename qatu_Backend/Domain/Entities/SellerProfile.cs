@@ -8,9 +8,13 @@ public class SellerProfile
 
     public required Guid UserId { get; set; }
     public User User { get; set; } = null!;
+    public string Title { get; set; } = string.Empty;
+    public string PhoneNumber { get; set; } = string.Empty;
     public string? Description { get; set; }
     public SellerStatus Status { get; set; } = SellerStatus.Pending;
 
     public ICollection<Product> Products { get; set; } = new List<Product>();
+    public ICollection<SellerSocialNetwork> SocialNetworks { get; set; }
+        = new List<SellerSocialNetwork>();
 }
 

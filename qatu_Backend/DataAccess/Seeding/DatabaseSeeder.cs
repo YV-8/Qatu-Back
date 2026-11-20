@@ -132,6 +132,8 @@ public static class DatabaseSeeder
             {
                 SellerId = SellerProfileId,
                 UserId = SellerUserId,
+                Title = "Productos Qatu Bolivia",
+                PhoneNumber = "+591 70000001",
                 Description = "Fusión de productos tradicionales bolivianos, alimentos naturales y tecnología moderna.",
                 Status = SellerStatus.Approved
             });
@@ -143,6 +145,8 @@ public static class DatabaseSeeder
             {
                 SellerId = SecondSellerProfileId,
                 UserId = SecondSellerUserId,
+                Title = "Sabores y Arte de los Andes",
+                PhoneNumber = "+591 70000005",
                 Description = "Especialistas en tecnología andina, alimentos regionales y música folklórica boliviana.",
                 Status = SellerStatus.Approved
             });

@@ -17,7 +17,9 @@ public class ApplicationDbContext : DbContext
     public DbSet<ProductRating> ProductRatings { get; set; }
     public DbSet<User> Users { get; set; }
     public DbSet<SellerProfile> SellerProfiles { get; set; }
+    public DbSet<SellerSocialNetwork> SellerSocialNetworks { get; set; }
     public DbSet<SellerRequest> SellerRequests { get; set; }
+    public DbSet<SellerRequestSocialNetwork> SellerRequestSocialNetworks { get; set; }
     public DbSet<Order> Orders { get; set; }
     public DbSet<OrderItem> OrderItems { get; set; }
 
@@ -178,6 +180,14 @@ public class ApplicationDbContext : DbContext
             entity.Property(e => e.Description)
                 .HasMaxLength(1000);
 
+            entity.Property(e => e.Title)
+                .IsRequired()
+                .HasMaxLength(100);
+
+            entity.Property(e => e.PhoneNumber)
+                .IsRequired()
+                .HasMaxLength(30);
+
             entity.Property(e => e.Status)
                 .HasConversion<string>()
                 .HasMaxLength(20);
@@ -188,6 +198,33 @@ public class ApplicationDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<SellerSocialNetwork>(entity =>
+        {
+            entity.ToTable("SellerSocialNetworks", table =>
+                table.HasCheckConstraint(
+                    "CK_SellerSocialNetworks_Name",
+                    "\"Name\" IN ('Facebook','Instagram','TikTok','X')"));
+            entity.HasKey(e => e.SellerSocialNetworkId);
+
+            entity.Property(e => e.Name)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .IsRequired();
+
+            entity.Property(e => e.Url)
+                .IsRequired()
+                .HasMaxLength(2048);
+
+            entity.HasOne(e => e.Seller)
+                .WithMany(e => e.SocialNetworks)
+                .HasForeignKey(e => e.SellerId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(e => new { e.SellerId, e.Name })
+                .HasDatabaseName("UX_SellerSocialNetworks_Seller_Name")
+                .IsUnique();
+        });
+
         modelBuilder.Entity<SellerRequest>(entity =>
         {
             entity.ToTable("SellerRequests");
@@ -196,6 +233,14 @@ public class ApplicationDbContext : DbContext
             entity.Property(e => e.Description)
                 .IsRequired()
                 .HasMaxLength(1000);
+
+            entity.Property(e => e.Title)
+                .IsRequired()
+                .HasMaxLength(100);
+
+            entity.Property(e => e.PhoneNumber)
+                .IsRequired()
+                .HasMaxLength(30);
 
             entity.Property(e => e.Status)
                 .HasConversion<int>()
@@ -222,6 +267,33 @@ public class ApplicationDbContext : DbContext
             entity.HasIndex(e => e.UserId)
                 .HasDatabaseName("UX_SellerRequests_UserId_Pending")
                 .HasFilter("\"Status\" = 1")
+                .IsUnique();
+        });
+
+        modelBuilder.Entity<SellerRequestSocialNetwork>(entity =>
+        {
+            entity.ToTable("SellerRequestSocialNetworks", table =>
+                table.HasCheckConstraint(
+                    "CK_SellerRequestSocialNetworks_Name",
+                    "\"Name\" IN ('Facebook','Instagram','TikTok','X')"));
+            entity.HasKey(e => e.SellerRequestSocialNetworkId);
+
+            entity.Property(e => e.Name)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .IsRequired();
+
+            entity.Property(e => e.Url)
+                .IsRequired()
+                .HasMaxLength(2048);
+
+            entity.HasOne(e => e.SellerRequest)
+                .WithMany(e => e.SocialNetworks)
+                .HasForeignKey(e => e.SellerRequestId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(e => new { e.SellerRequestId, e.Name })
+                .HasDatabaseName("UX_SellerRequestSocialNetworks_Request_Name")
                 .IsUnique();
         });
 
