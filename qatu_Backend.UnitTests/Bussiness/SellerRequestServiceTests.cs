@@ -120,61 +120,68 @@ public sealed class SellerRequestServiceTests
     }
 
     [Fact]
-    public async Task CreateAsync_AfterRecentRejection_ThrowsCooldown()
+    public async Task CreateAsync_AfterRejection_AllowsImmediateReapplicationUpToThreeTimes()
     {
         await using var database = CreateDatabase();
         var buyer = await AddBuyerAsync(database);
-        database.SellerRequests.Add(new SellerRequest
+        for (var i = 0; i < 3; i++)
         {
-            UserId = buyer.UserId,
-            Title = "Rejected",
-            PhoneNumber = "+591 1",
-            Description = "Rejected request",
-            Status = SellerRequestStatus.Rejected,
-            ReviewedAt = DateTime.UtcNow.AddMonths(-1)
-        });
+            database.SellerRequests.Add(new SellerRequest
+            {
+                UserId = buyer.UserId,
+                Title = $"Rejected {i + 1}",
+                PhoneNumber = "+591 1",
+                Description = "Rejected request",
+                Status = SellerRequestStatus.Rejected,
+                CreatedAt = DateTime.UtcNow.AddMinutes(-10 + i),
+                ReviewedAt = DateTime.UtcNow.AddMinutes(-5 + i)
+            });
+        }
+        await database.SaveChangesAsync();
+
+        var result = await new SellerRequestService(database).CreateAsync(
+            buyer.UserId,
+            buyer.DisplayName,
+            "Reapplication 3",
+            "+591 2",
+            "Updated store details",
+            null);
+
+        Assert.Equal("PENDING", result.Status);
+        Assert.Equal(3, result.RejectionCount);
+        Assert.Equal(1, result.RemainingReapplications);
+    }
+
+    [Fact]
+    public async Task CreateAsync_AfterFourthRejection_ThrowsLimitReached()
+    {
+        await using var database = CreateDatabase();
+        var buyer = await AddBuyerAsync(database);
+        for (var i = 0; i < 4; i++)
+        {
+            database.SellerRequests.Add(new SellerRequest
+            {
+                UserId = buyer.UserId,
+                Title = $"Rejected {i + 1}",
+                PhoneNumber = "+591 1",
+                Description = "Rejected request",
+                Status = SellerRequestStatus.Rejected,
+                CreatedAt = DateTime.UtcNow.AddMinutes(-10 + i),
+                ReviewedAt = DateTime.UtcNow.AddMinutes(-5 + i)
+            });
+        }
         await database.SaveChangesAsync();
 
         var exception = await Assert.ThrowsAsync<SellerRequestConflictException>(
             () => new SellerRequestService(database).CreateAsync(
                 buyer.UserId,
                 buyer.DisplayName,
-                "New",
+                "Over limit",
                 "+591 2",
-                "New request",
+                "Attempt 5",
                 null));
 
-        Assert.Equal("SELLER_REQUEST_COOLDOWN", exception.Code);
-    }
-
-    [Fact]
-    public async Task CreateAsync_AfterTwoMonthsFromRejection_AllowsPendingRequest()
-    {
-        await using var database = CreateDatabase();
-        var buyer = await AddBuyerAsync(database);
-        database.SellerRequests.Add(new SellerRequest
-        {
-            UserId = buyer.UserId,
-            Title = "Rejected",
-            PhoneNumber = "+591 1",
-            Description = "Rejected request",
-            Status = SellerRequestStatus.Rejected,
-            ReviewedAt = DateTime.UtcNow.AddMonths(-2).AddDays(-1)
-        });
-        await database.SaveChangesAsync();
-
-        var result = await new SellerRequestService(database).CreateAsync(
-            buyer.UserId,
-            buyer.DisplayName,
-            "New",
-            "+591 2",
-            "New request",
-            null);
-
-        Assert.Equal("PENDING", result.Status);
-        Assert.Equal(
-            2,
-            await database.SellerRequests.CountAsync(request => request.UserId == buyer.UserId));
+        Assert.Equal("SELLER_REQUEST_LIMIT_REACHED", exception.Code);
     }
 
     private static ApplicationDbContext CreateDatabase()
