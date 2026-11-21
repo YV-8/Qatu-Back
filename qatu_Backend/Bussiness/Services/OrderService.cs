@@ -123,7 +123,6 @@ public sealed class OrderService : IOrderService
             BuyerId = buyerId,
             Status = OrderStatus.Pending,
             TotalAmount = totalAmount,
-            Currency = "USD",
             IdempotencyKey = idempotencyKey,
             CreatedAt = now,
             UpdatedAt = now,
@@ -377,7 +376,7 @@ public sealed class OrderService : IOrderService
             order.OrderId,
             order.Status.ToString().ToLowerInvariant(),
             order.TotalAmount,
-            order.Currency,
+            "USD",
             order.Items
                 .OrderBy(item => item.OrderItemId)
                 .Select(item => new OrderItemResponseDto(

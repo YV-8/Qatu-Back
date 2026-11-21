@@ -614,7 +614,6 @@ public static class DatabaseSeeder
                     BuyerId = buyerId,
                     Status = OrderStatus.Paid,
                     TotalAmount = publishedProduct.Price,
-                    Currency = publishedProduct.Currency,
                     Items =
                     [
                         new OrderItem

@@ -322,11 +322,6 @@ public class ApplicationDbContext : DbContext
                 .HasPrecision(12, 2)
                 .IsRequired();
 
-            entity.Property(e => e.Currency)
-                .HasMaxLength(3)
-                .HasDefaultValue("USD")
-                .IsRequired();
-
             entity.Property(e => e.IdempotencyKey)
                 .HasMaxLength(128);
 
