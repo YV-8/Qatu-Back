@@ -34,6 +34,52 @@ public sealed partial class ProductCommentService : IProductCommentService
         _db = db;
     }
 
+    public async Task<IReadOnlyList<ProductCommentResponseDto>> GetByProductAsync(
+        int productId,
+        CancellationToken cancellationToken = default)
+    {
+        var productPublished = await _db.Products
+            .AsNoTracking()
+            .AnyAsync(
+                p => p.ProductId == productId && p.Status == ProductStatus.Published,
+                cancellationToken);
+
+        if (!productPublished)
+        {
+            throw new ProductCommentException(
+                404,
+                "PRODUCT_NOT_FOUND",
+                $"Published product {productId} was not found.");
+        }
+
+        var rows = await _db.ProductRatings
+            .AsNoTracking()
+            .Where(pr => pr.ProductId == productId && pr.Comment != null && pr.Comment != "")
+            .OrderByDescending(pr => pr.CreatedAt)
+            .ThenByDescending(pr => pr.ProductRatingId)
+            .Select(pr => new
+            {
+                pr.ProductRatingId,
+                pr.ProductId,
+                pr.UserId,
+                AuthorName = pr.User.DisplayName,
+                pr.Comment,
+                pr.Rating,
+                pr.CreatedAt
+            })
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .Select(r => new ProductCommentResponseDto(
+                r.ProductRatingId,
+                r.ProductId,
+                new ProductCommentAuthorDto(r.UserId, r.AuthorName),
+                r.Comment!,
+                r.Rating,
+                r.CreatedAt))
+            .ToList();
+    }
+
     public async Task<ProductCommentResponseDto> CreateAsync(
         int productId,
         Guid buyerId,
