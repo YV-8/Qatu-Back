@@ -24,6 +24,7 @@ public static class OpenApiConfiguration
         |---|---|---|
         | `GET /api/v1/Products`, `GET /api/v1/products/{productId}` | Public | — |
         | `POST /api/v1/auth/login` | Public | Returns `{ token, user }`; wrong credentials return `401 INVALID_CREDENTIALS` |
+        | `POST /api/v1/auth/register` | Public | Proxies Supabase signup; `201 { requiresEmailConfirmation }`, duplicate email `409 EMAIL_ALREADY_EXISTS` |
         | `GET /api/v1/me` | Authenticated | Only the caller's own profile |
         | `GET /api/v1/seller/products`, `POST /api/v1/seller/products` | Seller | Only the caller's products |
         | `PUT /api/v1/seller/products/{productId}`, `PATCH /api/v1/seller/products/{productId}/status` | Seller | Foreign products return `404` |
@@ -52,6 +53,7 @@ public static class OpenApiConfiguration
         | `support` | 5/min | support (module pending) |
         | `seller-requests` | 10/min | `/api/v1/seller-requests` |
         | `auth-login` | 10/min | `POST /api/v1/auth/login` |
+        | `auth-register` | 5/min | `POST /api/v1/auth/register` |
 
         Limits are configuration driven (`RateLimiting:*` in `appsettings`).
         Every response except OpenAPI/Swagger also carries `X-Content-Type-Options`,

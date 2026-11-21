@@ -33,6 +33,7 @@ public static class RateLimitingSetup
             AddPolicy(limiter, RateLimitPolicyNames.Support, options.Support);
             AddPolicy(limiter, RateLimitPolicyNames.SellerRequests, options.SellerRequests);
             AddPolicy(limiter, RateLimitPolicyNames.AuthLogin, options.AuthLogin);
+            AddPolicy(limiter, RateLimitPolicyNames.AuthRegister, options.AuthRegister);
 
             limiter.OnRejected = WriteRateLimitedResponseAsync;
         });

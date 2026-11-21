@@ -85,4 +85,82 @@ public sealed class SupabaseAuthClient(HttpClient httpClient) : ISupabaseAuthCli
             userEmail,
             userName);
     }
+
+    public async Task<SupabaseSignUpResult> SignUpAsync(
+        string email,
+        string password,
+        string? name,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PostAsJsonAsync(
+            "signup",
+            new
+            {
+                email,
+                password,
+                data = new { name }
+            },
+            cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+            var alreadyExists =
+                body.Contains("already", StringComparison.OrdinalIgnoreCase)
+                || body.Contains("exists", StringComparison.OrdinalIgnoreCase)
+                || body.Contains("registered", StringComparison.OrdinalIgnoreCase);
+
+            var code = response.StatusCode is System.Net.HttpStatusCode.BadRequest
+                or System.Net.HttpStatusCode.UnprocessableEntity
+                ? alreadyExists ? "EMAIL_ALREADY_EXISTS" : "SIGNUP_REJECTED"
+                : "SUPABASE_AUTH_UNAVAILABLE";
+
+            throw new SupabaseAuthException(
+                code,
+                code == "EMAIL_ALREADY_EXISTS"
+                    ? "An account with this email already exists."
+                    : code == "SIGNUP_REJECTED"
+                        ? "The identity provider rejected the registration."
+                        : "The identity provider could not be reached.");
+        }
+
+        using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var json = await JsonDocument.ParseAsync(
+            stream,
+            cancellationToken: cancellationToken);
+
+        var root = json.RootElement;
+        var accessToken = root.TryGetProperty("access_token", out var tokenElement)
+            ? tokenElement.GetString()
+            : null;
+
+        var userId = root.TryGetProperty("id", out var idElement)
+            ? idElement.GetString()
+            : null;
+
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            throw new SupabaseAuthException(
+                "SUPABASE_AUTH_UNAVAILABLE",
+                "The identity provider returned an unexpected response.");
+        }
+
+        var userEmail = root.TryGetProperty("email", out var emailProperty)
+            ? emailProperty.GetString()
+            : null;
+
+        string? userName = null;
+        if (root.TryGetProperty("user_metadata", out var metadata)
+            && metadata.ValueKind == JsonValueKind.Object
+            && metadata.TryGetProperty("name", out var nameElement))
+        {
+            userName = nameElement.GetString();
+        }
+
+        return new SupabaseSignUpResult(
+            accessToken,
+            userId,
+            userEmail,
+            userName);
+    }
 }

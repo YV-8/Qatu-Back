@@ -11,6 +11,7 @@ public static class RateLimitPolicyNames
     public const string Support = "support";
     public const string SellerRequests = "seller-requests";
     public const string AuthLogin = "auth-login";
+    public const string AuthRegister = "auth-register";
 }
 
 /// <summary>
@@ -29,6 +30,8 @@ public sealed class RateLimitOptions
     public RateLimitPolicyOptions SellerRequests { get; init; } = new() { PermitLimit = 10 };
 
     public RateLimitPolicyOptions AuthLogin { get; init; } = new() { PermitLimit = 10 };
+
+    public RateLimitPolicyOptions AuthRegister { get; init; } = new() { PermitLimit = 5 };
 }
 
 public sealed class RateLimitPolicyOptions

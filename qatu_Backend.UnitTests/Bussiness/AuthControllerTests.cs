@@ -98,6 +98,101 @@ public sealed class AuthControllerTests
         Assert.Single(database.Users);
     }
 
+    [Fact]
+    public async Task Register_WhenEmailConfirmationRequired_Returns201WithoutToken()
+    {
+        await using var database = CreateDatabase();
+        var supabase = new FakeSupabaseAuthClient
+        {
+            SignUp = new SupabaseSignUpResult(
+                AccessToken: null,
+                UserId: "supabase-sub-9",
+                Email: "nuevo@qatu.example.com",
+                Name: "Nuevo Usuario")
+        };
+        var controller = CreateController(database, supabase);
+
+        var result = await controller.Register(
+            new RegisterRequestDto
+            {
+                Email = "nuevo@qatu.example.com",
+                Password = "secreto123",
+                Name = "Nuevo Usuario"
+            },
+            CancellationToken.None);
+
+        var created = Assert.IsType<ObjectResult>(result);
+        Assert.Equal(StatusCodes.Status201Created, created.StatusCode);
+        var response = Assert.IsType<RegisterResponseDto>(created.Value);
+        Assert.True(response.RequiresEmailConfirmation);
+        Assert.Null(response.Token);
+        Assert.Null(response.User);
+        Assert.Empty(database.Users);
+    }
+
+    [Fact]
+    public async Task Register_WhenSupabaseReturnsToken_ProvisionsUserAndReturnsIt()
+    {
+        await using var database = CreateDatabase();
+        var supabase = new FakeSupabaseAuthClient
+        {
+            SignUp = new SupabaseSignUpResult(
+                AccessToken: "register-access-token",
+                UserId: "supabase-sub-9",
+                Email: "nuevo@qatu.example.com",
+                Name: "Nuevo Usuario")
+        };
+        var controller = CreateController(database, supabase);
+
+        var result = await controller.Register(
+            new RegisterRequestDto
+            {
+                Email = "nuevo@qatu.example.com",
+                Password = "secreto123",
+                Name = "Nuevo Usuario"
+            },
+            CancellationToken.None);
+
+        var created = Assert.IsType<ObjectResult>(result);
+        Assert.Equal(StatusCodes.Status201Created, created.StatusCode);
+        var response = Assert.IsType<RegisterResponseDto>(created.Value);
+        Assert.False(response.RequiresEmailConfirmation);
+        Assert.Equal("register-access-token", response.Token);
+        Assert.Equal("buyer", response.User!.Role);
+        Assert.Equal("Nuevo Usuario", response.User.Name);
+
+        var provisioned = Assert.Single(
+            database.Users,
+            user => user.ExternalIdentityId == "supabase-sub-9");
+        Assert.Equal(UserRole.Buyer, provisioned.Role);
+    }
+
+    [Fact]
+    public async Task Register_WhenEmailAlreadyExists_ReturnsConflict()
+    {
+        await using var database = CreateDatabase();
+        var supabase = new FakeSupabaseAuthClient
+        {
+            SignUpException = new SupabaseAuthException(
+                "EMAIL_ALREADY_EXISTS",
+                "An account with this email already exists.")
+        };
+        var controller = CreateController(database, supabase);
+
+        var result = await controller.Register(
+            new RegisterRequestDto
+            {
+                Email = "dup@qatu.example.com",
+                Password = "secreto123"
+            },
+            CancellationToken.None);
+
+        var conflict = Assert.IsType<ConflictObjectResult>(result);
+        var error = Assert.IsType<ApiErrorDto>(conflict.Value);
+        Assert.Equal("EMAIL_ALREADY_EXISTS", error.Code);
+        Assert.Empty(database.Users);
+    }
+
     private static ApplicationDbContext CreateDatabase()
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
@@ -121,6 +216,8 @@ public sealed class AuthControllerTests
     private sealed class FakeSupabaseAuthClient : ISupabaseAuthClient
     {
         public SupabasePasswordGrant? Grant { get; init; }
+        public SupabaseSignUpResult? SignUp { get; init; }
+        public SupabaseAuthException? SignUpException { get; init; }
         public bool ThrowInvalidCredentials { get; init; }
         public string? ReceivedEmail { get; set; }
 
@@ -139,6 +236,20 @@ public sealed class AuthControllerTests
             }
 
             return Task.FromResult(Grant!);
+        }
+
+        public Task<SupabaseSignUpResult> SignUpAsync(
+            string email,
+            string password,
+            string? name,
+            CancellationToken cancellationToken = default)
+        {
+            if (SignUpException is not null)
+            {
+                throw SignUpException;
+            }
+
+            return Task.FromResult(SignUp!);
         }
     }
 }
