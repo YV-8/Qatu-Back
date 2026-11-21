@@ -31,8 +31,11 @@ public sealed class ProductsController : ODataController
             | AllowedQueryOptions.Select)]
     [HttpGet]
     [ProducesResponseType(typeof(IQueryable<ProductListItemDto>), StatusCodes.Status200OK)]
-    public IQueryable<ProductListItemDto> Get() =>
-        _productService.GetPublishedProducts();
+    public IQueryable<ProductListItemDto> Get()
+    {
+        var sort = HttpContext?.Request.Query["sort"].FirstOrDefault();
+        return _productService.GetPublishedProducts(sort);
+    }
 
     [HttpGet("/api/v1/products/{productId:int}")]
     [ProducesResponseType(typeof(ProductDetailsDto), StatusCodes.Status200OK)]

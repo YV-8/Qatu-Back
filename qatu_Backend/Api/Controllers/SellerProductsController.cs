@@ -146,4 +146,37 @@ public sealed class SellerProductsController : ODataController
             return ToError(ex);
         }
     }
+
+    [HttpPatch("{productId:int}/stock")]
+    [ProducesResponseType(typeof(ProductStockResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ProductStockResponseDto>> AdjustStock(
+        int productId,
+        [FromBody] AdjustProductStockRequestDto request,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var result = await _productService.AdjustStockAsync(
+                productId,
+                request.Adjustment,
+                cancellationToken);
+            return Ok(result);
+        }
+        catch (ProductStatusConflictException ex)
+        {
+            return Conflict(new ApiErrorDto(Code: ex.Code, Message: ex.Message));
+        }
+        catch (SellerUnavailableException ex)
+        {
+            if (ex.Code == "PRODUCT_NOT_FOUND")
+            {
+                return ProductNotFound(productId);
+            }
+            return StatusCode(StatusCodes.Status403Forbidden,
+                new ApiErrorDto(Code: ex.Code, Message: ex.Message));
+        }
+    }
 }
