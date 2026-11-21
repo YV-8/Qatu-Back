@@ -183,6 +183,61 @@ public sealed class ProductCommentServiceTests
         Assert.Equal("COMMENT_ALREADY_EXISTS", ex.Code);
     }
 
+    [Fact]
+    public async Task GetByProductAsync_PublishedProduct_ReturnsOnlyNonEmptyCommentsNewestFirst()
+    {
+        await using var db = CreateDatabase();
+        var (buyer, _, product) = await SeedPurchaseAsync(db, ProductStatus.Published);
+
+        var secondBuyer = new User
+        {
+            UserId = Guid.NewGuid(),
+            ExternalIdentityId = Guid.NewGuid().ToString(),
+            DisplayName = "Comprador 2",
+            Role = UserRole.Buyer
+        };
+        db.Users.Add(secondBuyer);
+        db.ProductRatings.AddRange(
+            new ProductRating
+            {
+                ProductId = product.ProductId,
+                UserId = buyer.UserId,
+                Rating = 5,
+                Comment = null,
+                CreatedAt = DateTime.UtcNow.AddMinutes(-10)
+            },
+            new ProductRating
+            {
+                ProductId = product.ProductId,
+                UserId = secondBuyer.UserId,
+                Rating = 4,
+                Comment = "Muy buen producto",
+                CreatedAt = DateTime.UtcNow
+            });
+        await db.SaveChangesAsync();
+
+        var results = await new ProductCommentService(db).GetByProductAsync(product.ProductId);
+
+        var item = Assert.Single(results);
+        Assert.Equal(secondBuyer.UserId, item.Author.Id);
+        Assert.Equal("Comprador 2", item.Author.Name);
+        Assert.Equal("Muy buen producto", item.Body);
+        Assert.Equal(4, item.Rating);
+    }
+
+    [Fact]
+    public async Task GetByProductAsync_UnpublishedProduct_Throws404()
+    {
+        await using var db = CreateDatabase();
+        var (_, _, product) = await SeedPurchaseAsync(db, ProductStatus.Draft);
+
+        var ex = await Assert.ThrowsAsync<ProductCommentException>(() =>
+            new ProductCommentService(db).GetByProductAsync(product.ProductId));
+
+        Assert.Equal(404, ex.StatusCode);
+        Assert.Equal("PRODUCT_NOT_FOUND", ex.Code);
+    }
+
     private static ApplicationDbContext CreateDatabase()
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
