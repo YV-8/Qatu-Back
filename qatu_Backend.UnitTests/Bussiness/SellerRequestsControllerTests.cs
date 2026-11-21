@@ -90,6 +90,43 @@ public sealed class SellerRequestsControllerTests
     }
 
     [Fact]
+    public async Task List_WithDeniedFilter_ReturnsRejectedRequestsAsDenied()
+    {
+        await using var database = await CreateDatabaseAsync();
+        var rejectedUser = new User
+        {
+            UserId = Guid.NewGuid(),
+            ExternalIdentityId = "sub-denied",
+            DisplayName = "Denied Requester",
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        };
+        database.Users.Add(rejectedUser);
+        database.SellerRequests.Add(new SellerRequest
+        {
+            UserId = rejectedUser.UserId,
+            User = rejectedUser,
+            Description = "Rejected request",
+            Status = SellerRequestStatus.Rejected,
+            CreatedAt = DateTime.UtcNow
+        });
+        await database.SaveChangesAsync();
+
+        var controller = CreateController(database);
+        var result = await controller.List(
+            status: "DENIED",
+            page: 1,
+            limit: 20,
+            CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(result);
+        var page = Assert.IsType<SellerRequestPageDto>(ok.Value);
+        var single = Assert.Single(page.Data);
+        Assert.Equal("DENIED", single.Status);
+        Assert.Equal("Denied Requester", single.UserName);
+    }
+
+    [Fact]
     public async Task List_WithInvalidStatus_ReturnsBadRequest()
     {
         await using var database = await CreateDatabaseAsync();
