@@ -14,6 +14,8 @@ public class Product
     public SellerProfile Seller { get; set; } = null!;
 
     public ProductStatus Status { get; set; } = ProductStatus.Draft;
+    public double? RatingAverage { get; set; }
+    public int RatingCount { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 

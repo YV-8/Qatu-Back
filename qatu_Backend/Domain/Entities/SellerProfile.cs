@@ -12,6 +12,8 @@ public class SellerProfile
     public string PhoneNumber { get; set; } = string.Empty;
     public string? Description { get; set; }
     public SellerStatus Status { get; set; } = SellerStatus.Pending;
+    public double? RatingAverage { get; set; }
+    public int RatingCount { get; set; }
 
     public ICollection<Product> Products { get; set; } = new List<Product>();
     public ICollection<SellerSocialNetwork> SocialNetworks { get; set; }
