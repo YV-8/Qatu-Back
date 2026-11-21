@@ -13,6 +13,7 @@ public sealed class ProductDetailsDto
     public required IReadOnlyCollection<ProductImageDto> Images { get; init; }
     public double AverageRating { get; init; }
     public int RatingCount { get; init; }
+    public RatingSummaryDto Rating { get; init; } = new(null, 0);
     public DateTime CreatedAt { get; init; }
     public DateTime? UpdatedAt { get; init; }
 }
@@ -34,4 +35,5 @@ public sealed class SellerSummaryDto
 {
     public Guid SellerId { get; init; }
     public required string DisplayName { get; init; }
+    public RatingSummaryDto Rating { get; init; } = new(null, 0);
 }
