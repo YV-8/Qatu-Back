@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using qatu_Backend.Api.Security;
@@ -24,6 +25,29 @@ public sealed class ProductCommentsController : ControllerBase
         _commentService = commentService;
     }
 
+    [HttpGet]
+    [AllowAnonymous]
+    [EndpointSummary("List comments and ratings for a published product")]
+    [EndpointDescription("Returns all saved plain-text comments and ratings for a published product, ordered from newest to oldest.")]
+    [ProducesResponseType(typeof(IReadOnlyList<ProductCommentResponseDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> List(
+        [FromRoute] int productId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var comments = await _commentService.GetByProductAsync(
+                productId,
+                cancellationToken);
+            return Ok(comments);
+        }
+        catch (ProductCommentException ex)
+        {
+            return StatusCode(ex.StatusCode, new ApiErrorDto(ex.Code, ex.Message));
+        }
+    }
+
     [HttpPost]
     [AuthorizeRoles(AppRole.Buyer)]
     [EnableRateLimiting("ProductCommentsPolicy")]
@@ -39,16 +63,9 @@ public sealed class ProductCommentsController : ControllerBase
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> Create(
         [FromRoute] int productId,
-        [FromBody] CreateProductCommentRequestDto? request,
+        [FromBody] CreateProductCommentRequestDto request,
         CancellationToken cancellationToken)
     {
-        if (request is null)
-        {
-            return UnprocessableEntity(new ApiErrorDto(
-                "COMMENT_EMPTY",
-                "Request body is required."));
-        }
-
         var resolution = await _callerResolver.ResolveAsync(cancellationToken);
         if (resolution.Denial is not null)
         {
@@ -75,4 +92,3 @@ public sealed class ProductCommentsController : ControllerBase
         }
     }
 }
-
