@@ -25,6 +25,18 @@ public static class DatabaseSeeder
     private static readonly Guid SecondSellerUserId =
         Guid.Parse("10000000-0000-0000-0000-000000000005");
 
+    private static readonly Guid BuyerThreeId =
+        Guid.Parse("10000000-0000-0000-0000-000000000006");
+
+    private static readonly Guid SupabaseBuyerOneId =
+        Guid.Parse("44015e01-ab95-4129-b057-51ba202273d9");
+
+    private static readonly Guid SupabaseBuyerTwoId =
+        Guid.Parse("d94b3ead-7960-470a-9acf-2e1fa91008b4");
+
+    private static readonly Guid SupabaseBuyerThreeId =
+        Guid.Parse("e2ff0922-f9af-4262-90aa-fdf5b8e06886");
+
     internal static readonly Guid SecondSellerProfileId =
         Guid.Parse("20000000-0000-0000-0000-000000000002");
 
@@ -36,6 +48,7 @@ public static class DatabaseSeeder
         await SeedSellerProfileAsync(context, cancellationToken);
         var categories = await SeedCategoriesAsync(context, cancellationToken);
         await SeedProductsAsync(context, categories, cancellationToken);
+        await SeedOrdersAsync(context, cancellationToken);
         await SeedRatingsAsync(context, cancellationToken);
     }
 
@@ -88,6 +101,42 @@ public static class DatabaseSeeder
                 DisplayName = "Sabores y Arte de los Andes",
                 PhoneNumber = "+591 70000005",
                 Role = UserRole.Seller,
+                IsActive = true
+            },
+            new User
+            {
+                UserId = BuyerThreeId,
+                ExternalIdentityId = "seed-buyer-carla",
+                DisplayName = "Carla Mendoza",
+                PhoneNumber = "+591 70000006",
+                Role = UserRole.Buyer,
+                IsActive = true
+            },
+            new User
+            {
+                UserId = SupabaseBuyerOneId,
+                ExternalIdentityId = "44015e01-ab95-4129-b057-51ba202273d9",
+                DisplayName = "Comprador 1",
+                PhoneNumber = "+591 70000011",
+                Role = UserRole.Buyer,
+                IsActive = true
+            },
+            new User
+            {
+                UserId = SupabaseBuyerTwoId,
+                ExternalIdentityId = "d94b3ead-7960-470a-9acf-2e1fa91008b4",
+                DisplayName = "Comprador 2",
+                PhoneNumber = "+591 70000012",
+                Role = UserRole.Buyer,
+                IsActive = true
+            },
+            new User
+            {
+                UserId = SupabaseBuyerThreeId,
+                ExternalIdentityId = "e2ff0922-f9af-4262-90aa-fdf5b8e06886",
+                DisplayName = "Comprador 3",
+                PhoneNumber = "+591 70000013",
+                Role = UserRole.Buyer,
                 IsActive = true
             }
         };
@@ -526,6 +575,60 @@ public static class DatabaseSeeder
             Url = url,
             DisplayOrder = displayOrder
         };
+    }
+
+    private static async Task SeedOrdersAsync(
+        ApplicationDbContext context,
+        CancellationToken cancellationToken)
+    {
+        var publishedProduct = await context.Products
+            .Where(product => product.Status == ProductStatus.Published)
+            .OrderBy(product => product.ProductId)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (publishedProduct is null)
+        {
+            return;
+        }
+
+        Guid[] buyers =
+        [
+            BuyerOneId,
+            BuyerTwoId,
+            BuyerThreeId,
+            SupabaseBuyerOneId,
+            SupabaseBuyerTwoId,
+            SupabaseBuyerThreeId
+        ];
+        foreach (var buyerId in buyers)
+        {
+            var hasOrder = await context.OrderItems.AnyAsync(
+                item => item.ProductId == publishedProduct.ProductId
+                    && item.Order.BuyerId == buyerId,
+                cancellationToken);
+
+            if (!hasOrder)
+            {
+                context.Orders.Add(new Order
+                {
+                    BuyerId = buyerId,
+                    Status = OrderStatus.Paid,
+                    TotalAmount = publishedProduct.Price,
+                    Items =
+                    [
+                        new OrderItem
+                        {
+                            ProductId = publishedProduct.ProductId,
+                            SellerId = publishedProduct.SellerId,
+                            Quantity = 1,
+                            UnitPrice = publishedProduct.Price
+                        }
+                    ]
+                });
+            }
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
     }
 
     private static async Task SeedRatingsAsync(
