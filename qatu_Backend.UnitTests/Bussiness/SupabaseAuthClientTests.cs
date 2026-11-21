@@ -79,10 +79,12 @@ public sealed class SupabaseAuthClientTests
                 Content = new StringContent(
                     """
                     {
-                      "id": "8e5f1c9a-0000-4000-8000-0000000000aa",
-                      "email": "nuevo@qatu.example.com",
-                      "email_confirmed_at": null,
-                      "user_metadata": { "name": "Nuevo Usuario" }
+                      "user": {
+                        "id": "8e5f1c9a-0000-4000-8000-0000000000aa",
+                        "email": "nuevo@qatu.example.com",
+                        "email_confirmed_at": null,
+                        "user_metadata": { "name": "Nuevo Usuario" }
+                      }
                     }
                     """,
                     Encoding.UTF8,
@@ -119,9 +121,12 @@ public sealed class SupabaseAuthClientTests
                     """
                     {
                       "access_token": "sb-signup-token",
-                      "id": "8e5f1c9a-0000-4000-8000-0000000000bb",
-                      "email": "auto@qatu.example.com",
-                      "user_metadata": { "name": "Auto Confirm" }
+                      "token_type": "bearer",
+                      "user": {
+                        "id": "8e5f1c9a-0000-4000-8000-0000000000bb",
+                        "email": "auto@qatu.example.com",
+                        "user_metadata": { "name": "Auto Confirm" }
+                      }
                     }
                     """,
                     Encoding.UTF8,

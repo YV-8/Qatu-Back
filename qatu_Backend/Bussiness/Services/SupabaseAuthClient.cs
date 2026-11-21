@@ -134,7 +134,13 @@ public sealed class SupabaseAuthClient(HttpClient httpClient) : ISupabaseAuthCli
             ? tokenElement.GetString()
             : null;
 
-        var userId = root.TryGetProperty("id", out var idElement)
+        // Supabase wraps the user under "user" when a session is issued; without
+        // email confirmation disabled it may return the user object at the root.
+        var userElement = root.TryGetProperty("user", out var user) && user.ValueKind == JsonValueKind.Object
+            ? user
+            : root;
+
+        var userId = userElement.TryGetProperty("id", out var idElement)
             ? idElement.GetString()
             : null;
 
@@ -145,12 +151,12 @@ public sealed class SupabaseAuthClient(HttpClient httpClient) : ISupabaseAuthCli
                 "The identity provider returned an unexpected response.");
         }
 
-        var userEmail = root.TryGetProperty("email", out var emailProperty)
+        var userEmail = userElement.TryGetProperty("email", out var emailProperty)
             ? emailProperty.GetString()
             : null;
 
         string? userName = null;
-        if (root.TryGetProperty("user_metadata", out var metadata)
+        if (userElement.TryGetProperty("user_metadata", out var metadata)
             && metadata.ValueKind == JsonValueKind.Object
             && metadata.TryGetProperty("name", out var nameElement))
         {
