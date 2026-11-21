@@ -79,6 +79,35 @@ public static class OpenApiConfiguration
                     $"{RoleMatrix.TrimEnd()}\n\n{document.Info.Description}";
             }
 
+            if (document.Paths is not null
+                && document.Paths.TryGetValue("/api/v1/products/{productId}/comments", out var commentsPath))
+            {
+                var ordered = document.Paths
+                    .Where(entry => !string.Equals(
+                        entry.Key,
+                        "/api/v1/products/{productId}/comments",
+                        StringComparison.Ordinal))
+                    .ToList();
+
+                document.Paths.Clear();
+                foreach (var entry in ordered)
+                {
+                    document.Paths.Add(entry.Key, entry.Value);
+                    if (string.Equals(
+                        entry.Key,
+                        "/api/v1/products/{productId}",
+                        StringComparison.Ordinal))
+                    {
+                        document.Paths.Add("/api/v1/products/{productId}/comments", commentsPath);
+                    }
+                }
+
+                if (!document.Paths.ContainsKey("/api/v1/products/{productId}/comments"))
+                {
+                    document.Paths.Add("/api/v1/products/{productId}/comments", commentsPath);
+                }
+            }
+
             return Task.CompletedTask;
         });
     }
