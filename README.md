@@ -455,10 +455,8 @@ unchanged. Both outcomes are returned with `201 Created` because an order was
 created. Reusing the same `Idempotency-Key` for the same request returns the
 existing order without another deduction.
 
-The authenticated buyer can still call
-`POST /api/v1/orders/{orderId}/simulate-payment` for an existing pending
-order. Foreign orders return `404`. Only paid or completed orders qualify for
-product comments.
+Only the buyer can access their order; foreign orders return `404`. Only paid
+or completed orders qualify for product comments.
 
 Order creation, the stock update, and the final status occur in one transaction. See
 [`Orders.http`](qatu_Backend/Orders.http) for example requests.

@@ -148,7 +148,7 @@ public sealed class AuthorizationPipelineTests
     [InlineData("POST", "/api/v1/seller/products", CallerTestData.PendingSellerSubject, 403)]
     [InlineData("PUT", "/api/v1/seller/products/1", CallerTestData.BuyerSubject, 403)]
     [InlineData("PATCH", "/api/v1/seller/products/1/status", CallerTestData.BuyerSubject, 403)]
-    [InlineData("POST", "/api/v1/orders/1/simulate-payment", null, 401)]
+    [InlineData("POST", "/api/v1/orders", null, 401)]
     [InlineData("GET", "/api/v1/users", CallerTestData.BuyerSubject, 403)]
     [InlineData("GET", "/api/v1/users", CallerTestData.ApprovedSellerSubject, 403)]
     [InlineData("GET", "/api/v1/dashboard/stats", CallerTestData.BuyerSubject, 403)]

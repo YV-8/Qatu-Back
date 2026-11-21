@@ -255,7 +255,7 @@ public sealed class SimulatedPaymentPostgresTests(PaymentPostgresFixture fixture
     }
 
     [PaymentPostgresFact]
-    public async Task PaymentEndpoint_AuthenticatesBuyerAndReturnsPaidOrder()
+    public async Task OrderEndpoint_AuthenticatesBuyerAndReturnsPaymentResult()
     {
         var (buyerId, productId, orderId) = await CreateOrderAsync(stock: 2, quantity: 1);
         await using var db = fixture.CreateContext();
@@ -289,20 +289,17 @@ public sealed class SimulatedPaymentPostgresTests(PaymentPostgresFixture fixture
             .Features.Get<IServerAddressesFeature>()!.Addresses.Single();
         using var client = new HttpClient { BaseAddress = new Uri(address) };
         var path = $"/api/v1/orders/{orderId}/simulate-payment";
-        using var unauthenticated = await client.PostAsync(path, null);
+        using var removedRoute = await client.PostAsync(path, null);
+        Assert.Equal(HttpStatusCode.NotFound, removedRoute.StatusCode);
+
+        var request = new CreateOrderRequestDto { ProductId = productId, Quantity = 2 };
+        using var unauthenticated = await client.PostAsJsonAsync("/api/v1/orders", request);
         Assert.Equal(HttpStatusCode.Unauthorized, unauthenticated.StatusCode);
 
         client.DefaultRequestHeaders.Add("X-Test-Sub", subject);
-        using var response = await client.PostAsync(path, null);
-        var result = await response.Content.ReadFromJsonAsync<OrderResponseDto>();
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.NotNull(result);
-        Assert.Equal("paid", result.Status);
-        Assert.Equal(1, await StockAsync(db, productId));
-
+        using var authenticatedRemovedRoute = await client.PostAsync(path, null);
+        Assert.Equal(HttpStatusCode.NotFound, authenticatedRemovedRoute.StatusCode);
         client.DefaultRequestHeaders.Add("Idempotency-Key", Guid.NewGuid().ToString());
-        var request = new CreateOrderRequestDto { ProductId = productId, Quantity = 1 };
         using var created = await client.PostAsJsonAsync("/api/v1/orders", request);
         var purchase = await created.Content.ReadFromJsonAsync<OrderResponseDto>();
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
@@ -319,7 +316,7 @@ public sealed class SimulatedPaymentPostgresTests(PaymentPostgresFixture fixture
         Assert.Equal(0, await StockAsync(db, productId));
 
         using var conflict = await client.PostAsJsonAsync("/api/v1/orders",
-            new CreateOrderRequestDto { ProductId = productId, Quantity = 2 });
+            new CreateOrderRequestDto { ProductId = productId, Quantity = 3 });
         Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
 
         client.DefaultRequestHeaders.Remove("Idempotency-Key");

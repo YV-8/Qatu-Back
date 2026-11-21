@@ -93,43 +93,4 @@ public sealed class OrdersController : ControllerBase
             ? NotFound(new ApiErrorDto("ORDER_NOT_FOUND", "The order does not exist."))
             : Ok(order);
     }
-
-    [HttpPost("{orderId:int}/simulate-payment")]
-    [EndpointSummary("Simulate payment for an order")]
-    [EndpointDescription("Simulates payment without charging money. A pending order becomes paid and stock is reduced, or cancelled if stock is insufficient. Repeated requests do not deduct stock again.")]
-    [ProducesResponseType(typeof(OrderResponseDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> SimulatePayment(
-        int orderId,
-        CancellationToken cancellationToken)
-    {
-        var resolution = await _callerResolver.ResolveAsync(cancellationToken);
-        if (resolution.Denial is not null)
-        {
-            return StatusCode(
-                resolution.Denial.StatusCode,
-                new ApiErrorDto(resolution.Denial.Code, resolution.Denial.Message));
-        }
-
-        try
-        {
-            var order = await _orderService.PaymentAsync(
-                orderId,
-                resolution.Caller!.UserId,
-                cancellationToken);
-
-            return order is null
-                ? NotFound(new ApiErrorDto("ORDER_NOT_FOUND", "The order does not exist."))
-                : Ok(order);
-        }
-        catch (OrderException exception)
-        {
-            return StatusCode(
-                exception.StatusCode,
-                new ApiErrorDto(exception.Code, exception.Message));
-        }
-    }
 }

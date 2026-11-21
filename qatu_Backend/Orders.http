@@ -18,8 +18,3 @@ Content-Type: application/json
 ### Get an order owned by the authenticated buyer
 GET {{baseUrl}}/api/v1/orders/{{orderId}}
 Authorization: Bearer {{token}}
-
-### Simulate payment for an existing pending order; no money is charged.
-### Returns the order as paid, or cancelled when stock is insufficient.
-POST {{baseUrl}}/api/v1/orders/{{orderId}}/simulate-payment
-Authorization: Bearer {{token}}
