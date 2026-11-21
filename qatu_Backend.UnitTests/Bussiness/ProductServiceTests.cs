@@ -332,6 +332,45 @@ public sealed class ProductServiceTests
         Assert.Equal(0, repository.SaveChangesCallCount);
     }
 
+    [Theory]
+    [InlineData("\"EUR\"")]
+    [InlineData("123")]
+    public async Task CreateAsync_WhenLegacyCurrencyIsNotUsd_RejectsRequest(string currencyJson)
+    {
+        var repository = new FakeProductRepository();
+        var service = CreateService(repository);
+        var request = System.Text.Json.JsonSerializer.Deserialize<PublishProductRequestDto>(
+            $$"""{"name":"Product","price":20,"currency":{{currencyJson}}}""",
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
+
+        var exception = await Assert.ThrowsAsync<IncompleteProductException>(() => service.CreateAsync(request));
+
+        Assert.Contains(exception.Details, detail => detail.Field == "currency");
+        Assert.Null(repository.ProductForSeller);
+        Assert.Equal(0, repository.SaveChangesCallCount);
+    }
+
+    [Fact]
+    public async Task UpdateProductInfoAsync_WhenLegacyCurrencyIsNotUsd_DoesNotChangePrice()
+    {
+        var repository = new FakeProductRepository();
+        var product = CreateProduct(ProductStatus.Published);
+        product.SellerId = repository.DefaultApprovedSeller!.SellerId;
+        product.Seller = repository.DefaultApprovedSeller;
+        repository.ProductForSeller = product;
+        var originalPrice = product.Price;
+        var request = System.Text.Json.JsonSerializer.Deserialize<UpdateProductInfoRequestDto>(
+            """{"price":99,"CURRENCY":"EUR"}""",
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
+
+        var exception = await Assert.ThrowsAsync<IncompleteProductException>(() =>
+            CreateService(repository).UpdateProductInfoAsync(product.ProductId, request));
+
+        Assert.Contains(exception.Details, detail => detail.Field == "currency");
+        Assert.Equal(originalPrice, product.Price);
+        Assert.Equal(0, repository.SaveChangesCallCount);
+    }
+
     [Fact]
     public async Task UpdateProductInfoAsync_WhenRequiredFieldsAreMissing_SavesAsDraft()
     {

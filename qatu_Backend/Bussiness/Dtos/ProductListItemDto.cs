@@ -6,6 +6,7 @@ public sealed class ProductListItemDto
     public required string Name { get; init; }
     public string? Description { get; init; }
     public decimal Price { get; init; }
+    public string Currency { get; init; } = "USD";
     public int StockQuantity { get; init; }
     public string? MainImageUrl { get; init; }
     public required IReadOnlyCollection<CategoryDto> Tags { get; init; }

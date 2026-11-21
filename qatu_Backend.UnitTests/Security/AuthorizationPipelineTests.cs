@@ -148,6 +148,7 @@ public sealed class AuthorizationPipelineTests
     [InlineData("POST", "/api/v1/seller/products", CallerTestData.PendingSellerSubject, 403)]
     [InlineData("PUT", "/api/v1/seller/products/1", CallerTestData.BuyerSubject, 403)]
     [InlineData("PATCH", "/api/v1/seller/products/1/status", CallerTestData.BuyerSubject, 403)]
+    [InlineData("POST", "/api/v1/orders", null, 401)]
     [InlineData("GET", "/api/v1/users", CallerTestData.BuyerSubject, 403)]
     [InlineData("GET", "/api/v1/users", CallerTestData.ApprovedSellerSubject, 403)]
     [InlineData("GET", "/api/v1/dashboard/stats", CallerTestData.BuyerSubject, 403)]
@@ -223,6 +224,22 @@ public sealed class AuthorizationPipelineTests
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal(CallerTestData.ApprovedSellerId, Assert.Single(database.Products).SellerId);
+    }
+
+    [Fact]
+    public async Task CreateProduct_WithLegacyNonUsdCurrency_Returns422()
+    {
+        await using var database = await CallerTestData.CreateDatabaseAsync();
+        await using var app = await StartAppAsync(database);
+        using var client = app.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Sub", CallerTestData.ApprovedSellerSubject);
+
+        using var response = await client.PostAsJsonAsync(
+            "/api/v1/seller/products",
+            new { name = "Handmade bag", price = 20, stockQuantity = 1, currency = "EUR" });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.Empty(database.Products);
     }
 
     [Fact]
@@ -312,6 +329,7 @@ public sealed class AuthorizationPipelineTests
         builder.Services.AddScoped<ICategoryService, CategoryService>();
         builder.Services.AddScoped<IProductRepository, ProductRepository>();
         builder.Services.AddScoped<IProductService, ProductService>();
+        builder.Services.AddScoped<IOrderService, OrderService>();
         builder.Services.AddScoped<ICurrentSellerProvider, ClaimsSellerProvider>();
 
         builder.Services.AddAuthentication("Test")

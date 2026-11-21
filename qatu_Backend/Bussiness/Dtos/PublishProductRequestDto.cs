@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace qatu_Backend.Bussiness.Dtos;
@@ -16,6 +17,9 @@ public sealed class PublishProductRequestDto
     public string? Description { get; init; }
 
     public decimal? Price { get; init; }
+
+    [JsonExtensionData]
+    public IDictionary<string, JsonElement>? AdditionalProperties { get; init; }
 
     public int? StockQuantity
     {

@@ -621,7 +621,9 @@ public static class DatabaseSeeder
                             ProductId = publishedProduct.ProductId,
                             SellerId = publishedProduct.SellerId,
                             Quantity = 1,
-                            UnitPrice = publishedProduct.Price
+                            ProductName = publishedProduct.Name,
+                            UnitPrice = publishedProduct.Price,
+                            Currency = publishedProduct.Currency
                         }
                     ]
                 });
