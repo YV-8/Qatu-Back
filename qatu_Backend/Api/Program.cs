@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OData.ModelBuilder;
 using qatu_Backend.Api;
+using qatu_Backend.Api.Hubs;
 using qatu_Backend.Bussiness.Dtos;
 using qatu_Backend.Bussiness.Interfaces;
 using qatu_Backend.Bussiness.Services;
@@ -169,6 +170,8 @@ builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<IProductCommentService, ProductCommentService>();
+builder.Services.AddScoped<IProductStockNotifier, SignalRProductStockNotifier>();
+builder.Services.AddSignalR();
 builder.Services.AddScoped<IOrderService, OrderService>();
 
 builder.Services.AddRateLimiter(options =>
@@ -282,5 +285,6 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapControllers();
+app.MapHub<ProductUpdatesHub>("/hubs/products");
 
 app.Run();

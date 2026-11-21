@@ -6,6 +6,9 @@ public interface IProductService
 {
     IQueryable<ProductListItemDto> GetPublishedProducts();
 
+    IQueryable<ProductListItemDto> GetPublishedProducts(string? sort) =>
+        GetPublishedProducts();
+
     Task<ProductDetailsDto?> GetDetailsAsync(
         int productId,
         CancellationToken cancellationToken = default);
@@ -25,4 +28,10 @@ public interface IProductService
         int productId,
         UpdateProductStatusRequestDto request,
         CancellationToken cancellationToken = default);
+
+    Task<ProductStockResponseDto> AdjustStockAsync(
+        int productId,
+        int adjustment,
+        CancellationToken cancellationToken = default) =>
+        throw new NotImplementedException();
 }

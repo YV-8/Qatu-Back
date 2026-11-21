@@ -108,6 +108,34 @@ public static class OpenApiConfiguration
                 }
             }
 
+            document.Tags ??= new HashSet<OpenApiTag>();
+            string[] preferredTagOrder =
+            [
+                "Auth",
+                "CurrentUser",
+                "Products",
+                "Category",
+                "SellerProducts",
+                "SellerDashboard",
+                "Orders",
+                "SellerRequests",
+                "SellerRequests - Admin",
+                "Users",
+                "Dashboard"
+            ];
+            var existingTags = document.Tags.ToDictionary(t => t.Name, StringComparer.Ordinal);
+            document.Tags.Clear();
+            foreach (var tagName in preferredTagOrder)
+            {
+                document.Tags.Add(existingTags.TryGetValue(tagName, out var existing)
+                    ? existing
+                    : new OpenApiTag { Name = tagName });
+            }
+            foreach (var extra in existingTags.Values.Where(t => !preferredTagOrder.Contains(t.Name)))
+            {
+                document.Tags.Add(extra);
+            }
+
             return Task.CompletedTask;
         });
     }

@@ -1,5 +1,7 @@
 namespace qatu_Backend.Bussiness.Dtos;
 
+public sealed record RatingSummaryDto(double? Average, int Count);
+
 public sealed class ProductListItemDto
 {
     public int ProductId { get; init; }
@@ -12,4 +14,5 @@ public sealed class ProductListItemDto
     public required IReadOnlyCollection<CategoryDto> Tags { get; init; }
     public double AverageRating { get; init; }
     public int RatingCount { get; init; }
+    public RatingSummaryDto Rating { get; init; } = new(null, 0);
 }

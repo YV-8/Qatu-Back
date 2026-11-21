@@ -37,6 +37,9 @@ public static class DatabaseSeeder
     private static readonly Guid SupabaseBuyerThreeId =
         Guid.Parse("e2ff0922-f9af-4262-90aa-fdf5b8e06886");
 
+    private static readonly Guid SupabaseDiegoId =
+        Guid.Parse("22c73702-9a3f-4879-9f76-47406bbf2172");
+
     internal static readonly Guid SecondSellerProfileId =
         Guid.Parse("20000000-0000-0000-0000-000000000002");
 
@@ -46,6 +49,7 @@ public static class DatabaseSeeder
     {
         await SeedUsersAsync(context, cancellationToken);
         await SeedSellerProfileAsync(context, cancellationToken);
+        await SeedSellerRequestsAsync(context, cancellationToken);
         var categories = await SeedCategoriesAsync(context, cancellationToken);
         await SeedProductsAsync(context, categories, cancellationToken);
         await SeedOrdersAsync(context, cancellationToken);
@@ -136,6 +140,15 @@ public static class DatabaseSeeder
                 ExternalIdentityId = "e2ff0922-f9af-4262-90aa-fdf5b8e06886",
                 DisplayName = "Comprador 3",
                 PhoneNumber = "+591 70000013",
+                Role = UserRole.Buyer,
+                IsActive = true
+            },
+            new User
+            {
+                UserId = SupabaseDiegoId,
+                ExternalIdentityId = "22c73702-9a3f-4879-9f76-47406bbf2172",
+                DisplayName = "Diego",
+                PhoneNumber = "+591 70000014",
                 Role = UserRole.Buyer,
                 IsActive = true
             }
@@ -575,6 +588,40 @@ public static class DatabaseSeeder
             Url = url,
             DisplayOrder = displayOrder
         };
+    }
+
+    private static async Task SeedSellerRequestsAsync(
+        ApplicationDbContext context,
+        CancellationToken cancellationToken)
+    {
+        var hasRequest = await context.SellerRequests.AnyAsync(
+            request => request.UserId == SupabaseDiegoId,
+            cancellationToken);
+
+        if (hasRequest)
+        {
+            return;
+        }
+
+        context.SellerRequests.Add(new SellerRequest
+        {
+            UserId = SupabaseDiegoId,
+            Title = "Tienda Diego",
+            PhoneNumber = "+591 70000014",
+            Description = "Venta de productos locales y tecnología en Qatu.",
+            Status = SellerRequestStatus.Pending,
+            CreatedAt = DateTime.UtcNow,
+            SocialNetworks =
+            [
+                new SellerRequestSocialNetwork
+                {
+                    Name = SocialNetworkName.Instagram,
+                    Url = "https://instagram.com/diego.qatu"
+                }
+            ]
+        });
+
+        await context.SaveChangesAsync(cancellationToken);
     }
 
     private static async Task SeedOrdersAsync(

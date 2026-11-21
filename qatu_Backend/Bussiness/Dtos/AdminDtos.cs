@@ -48,3 +48,16 @@ public sealed class DashboardStatsDto
     public int Products { get; init; }
     public int Clients { get; init; }
 }
+
+public sealed record RejectSellerRequestDto(string? Reason);
+
+public sealed record SellerRequestStoreSummaryDto(
+    Guid Id,
+    string Name);
+
+public sealed record SellerRequestDecisionDto(
+    int Id,
+    string Status,
+    Guid DecidedBy,
+    DateTime DecidedAt,
+    SellerRequestStoreSummaryDto? Store = null);
