@@ -33,6 +33,14 @@ public sealed class ProductCommentServiceTests
         var saved = await db.ProductRatings.SingleAsync();
         Assert.Equal("Excelente producto & envío rápido!", saved.Comment);
         Assert.Equal(4, saved.Rating);
+
+        var updatedProduct = await db.Products.SingleAsync(p => p.ProductId == product.ProductId);
+        Assert.Equal(4.0, updatedProduct.RatingAverage);
+        Assert.Equal(1, updatedProduct.RatingCount);
+
+        var updatedSeller = await db.SellerProfiles.SingleAsync(s => s.SellerId == product.SellerId);
+        Assert.Equal(4.0, updatedSeller.RatingAverage);
+        Assert.Equal(1, updatedSeller.RatingCount);
     }
 
     [Fact]
