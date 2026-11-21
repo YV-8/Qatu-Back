@@ -38,13 +38,12 @@ public sealed partial class ProductCommentService : IProductCommentService
         int productId,
         CancellationToken cancellationToken = default)
     {
-        var productPublished = await _db.Products
-            .AsNoTracking()
-            .AnyAsync(
+        var product = await _db.Products
+            .FirstOrDefaultAsync(
                 p => p.ProductId == productId && p.Status == ProductStatus.Published,
                 cancellationToken);
 
-        if (!productPublished)
+        if (product is null)
         {
             throw new ProductCommentException(
                 404,
@@ -113,13 +112,12 @@ public sealed partial class ProductCommentService : IProductCommentService
                 "Rating must be between 1 and 5.");
         }
 
-        var productPublished = await _db.Products
-            .AsNoTracking()
-            .AnyAsync(
+        var product = await _db.Products
+            .FirstOrDefaultAsync(
                 p => p.ProductId == productId && p.Status == ProductStatus.Published,
                 cancellationToken);
 
-        if (!productPublished)
+        if (product is null)
         {
             throw new ProductCommentException(
                 404,
@@ -172,6 +170,8 @@ public sealed partial class ProductCommentService : IProductCommentService
         _db.ProductRatings.Add(entity);
         await _db.SaveChangesAsync(cancellationToken);
 
+        await RecalculateAggregatesAsync(product, cancellationToken);
+
         return new ProductCommentResponseDto(
             entity.ProductRatingId,
             entity.ProductId,
@@ -179,6 +179,41 @@ public sealed partial class ProductCommentService : IProductCommentService
             sanitizedBody,
             entity.Rating,
             entity.CreatedAt);
+    }
+
+    private async Task RecalculateAggregatesAsync(
+        Product product,
+        CancellationToken cancellationToken)
+    {
+        var productRatings = await _db.ProductRatings
+            .AsNoTracking()
+            .Where(r => r.ProductId == product.ProductId)
+            .Select(r => r.Rating)
+            .ToListAsync(cancellationToken);
+
+        product.RatingCount = productRatings.Count;
+        product.RatingAverage = productRatings.Count == 0
+            ? null
+            : Math.Round(productRatings.Average(), 2);
+
+        var seller = await _db.SellerProfiles
+            .FirstOrDefaultAsync(s => s.SellerId == product.SellerId, cancellationToken);
+
+        if (seller is not null)
+        {
+            var sellerRatings = await _db.ProductRatings
+                .AsNoTracking()
+                .Where(r => r.Product.SellerId == seller.SellerId)
+                .Select(r => r.Rating)
+                .ToListAsync(cancellationToken);
+
+            seller.RatingCount = sellerRatings.Count;
+            seller.RatingAverage = sellerRatings.Count == 0
+                ? null
+                : Math.Round(sellerRatings.Average(), 2);
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
     }
 
     public static string SanitizeToPlainText(string? raw)

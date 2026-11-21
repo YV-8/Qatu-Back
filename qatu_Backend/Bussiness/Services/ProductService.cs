@@ -1,5 +1,7 @@
+using Microsoft.EntityFrameworkCore;
 using qatu_Backend.Bussiness.Dtos;
 using qatu_Backend.Bussiness.Interfaces;
+using qatu_Backend.DataAccess.Repositories;
 using qatu_Backend.Domain.Entities;
 using qatu_Backend.Domain.Enums;
 using qatu_Backend.Domain.Interfaces;
@@ -10,42 +12,85 @@ namespace qatu_Backend.Bussiness.Services;
 
 public sealed class ProductService : IProductService
 {
+    private const double RatingPriorWeight = 5.0;
+    private const double RatingPriorMean = 3.5;
+
     private readonly IProductRepository _productRepository;
     private readonly ICurrentSellerProvider _currentSeller;
+    private readonly ApplicationDbContext? _db;
+    private readonly IProductStockNotifier? _stockNotifier;
 
-    public ProductService(IProductRepository productRepository, ICurrentSellerProvider currentSeller)
+    public ProductService(
+        IProductRepository productRepository,
+        ICurrentSellerProvider currentSeller,
+        ApplicationDbContext? db = null,
+        IProductStockNotifier? stockNotifier = null)
     {
         _productRepository = productRepository;
         _currentSeller = currentSeller;
+        _db = db;
+        _stockNotifier = stockNotifier;
     }
 
     public IQueryable<ProductListItemDto> GetPublishedProducts() =>
-        _productRepository.GetPublishedProducts()
-            .Select(product => new ProductListItemDto
-            {
-                ProductId = product.ProductId,
-                Name = product.Name,
-                Description = product.Description,
-                Price = product.Price,
-                Currency = product.Currency,
-                StockQuantity = product.StockQuantity,
-                MainImageUrl = product.Images
-                    .OrderBy(image => image.DisplayOrder)
-                    .Select(image => image.Url)
-                    .FirstOrDefault(),
-                Tags = product.Categories
-                    .OrderBy(category => category.Name)
-                    .Select(category => new CategoryDto
-                    {
-                        CategoryId = category.CategoryId,
-                        Name = category.Name
-                    })
-                    .ToList(),
-                AverageRating = product.Ratings
-                    .Select(rating => (double?)rating.Rating)
-                    .Average() ?? 0,
-                RatingCount = product.Ratings.Count
-            });
+        GetPublishedProducts(sort: null);
+
+    public IQueryable<ProductListItemDto> GetPublishedProducts(string? sort)
+    {
+        var baseQuery = _productRepository.GetPublishedProducts();
+
+        if (string.Equals(sort, "rating", StringComparison.OrdinalIgnoreCase))
+        {
+            baseQuery = baseQuery.OrderByDescending(product =>
+                ((product.RatingCount > 0 ? product.RatingCount : product.Ratings.Count)
+                    / ((product.RatingCount > 0 ? product.RatingCount : product.Ratings.Count) + RatingPriorWeight))
+                * ((product.RatingCount > 0 ? product.RatingAverage : product.Ratings.Select(r => (double?)r.Rating).Average()) ?? 0.0)
+                + (RatingPriorWeight
+                    / ((product.RatingCount > 0 ? product.RatingCount : product.Ratings.Count) + RatingPriorWeight))
+                * RatingPriorMean)
+                .ThenByDescending(product => product.RatingCount > 0 ? product.RatingCount : product.Ratings.Count)
+                .ThenBy(product => product.ProductId);
+        }
+
+        return baseQuery.Select(product => new ProductListItemDto
+        {
+            ProductId = product.ProductId,
+            Name = product.Name,
+            Description = product.Description,
+            Price = product.Price,
+            Currency = product.Currency,
+            StockQuantity = product.StockQuantity,
+            MainImageUrl = product.Images
+                .OrderBy(image => image.DisplayOrder)
+                .Select(image => image.Url)
+                .FirstOrDefault(),
+            Tags = product.Categories
+                .OrderBy(category => category.Name)
+                .Select(category => new CategoryDto
+                {
+                    CategoryId = category.CategoryId,
+                    Name = category.Name
+                })
+                .ToList(),
+            AverageRating = (product.RatingCount > 0
+                ? product.RatingAverage
+                : product.Ratings.Select(rating => (double?)rating.Rating).Average()) ?? 0,
+            RatingCount = product.RatingCount > 0
+                ? product.RatingCount
+                : product.Ratings.Count,
+            Rating = new RatingSummaryDto(
+                (product.RatingCount > 0 ? product.RatingCount : product.Ratings.Count) == 0
+                    ? null
+                    : Math.Round(
+                        (product.RatingCount > 0
+                            ? product.RatingAverage
+                            : product.Ratings.Select(rating => (double?)rating.Rating).Average()) ?? 0,
+                        2),
+                product.RatingCount > 0
+                    ? product.RatingCount
+                    : product.Ratings.Count)
+        });
+    }
 
     public async Task<ProductDetailsDto?> GetDetailsAsync(
         int productId,
@@ -67,10 +112,18 @@ public sealed class ProductService : IProductService
             return null;
         }
 
-        var ratingCount = product.Ratings.Count;
+        var ratingCount = product.RatingCount > 0
+            ? product.RatingCount
+            : product.Ratings.Count;
         var averageRating = ratingCount == 0
-            ? 0
-            : product.Ratings.Average(rating => rating.Rating);
+            ? (double?)null
+            : Math.Round(
+                product.RatingCount > 0
+                    ? (product.RatingAverage ?? 0)
+                    : product.Ratings.Average(rating => rating.Rating),
+                2);
+        var sellerCount = product.Seller.RatingCount;
+        var sellerAvg = sellerCount == 0 ? null : product.Seller.RatingAverage;
 
         return new ProductDetailsDto
         {
@@ -83,7 +136,8 @@ public sealed class ProductService : IProductService
             Seller = new SellerSummaryDto
             {
                 SellerId = product.SellerId,
-                DisplayName = product.Seller.User.DisplayName
+                DisplayName = product.Seller.User.DisplayName,
+                Rating = new RatingSummaryDto(sellerAvg, sellerCount)
             },
             Categories = product.Categories
                 .OrderBy(category => category.Name)
@@ -102,8 +156,9 @@ public sealed class ProductService : IProductService
                     DisplayOrder = image.DisplayOrder
                 })
                 .ToList(),
-            AverageRating = Math.Round(averageRating, 2),
+            AverageRating = averageRating ?? 0,
             RatingCount = ratingCount,
+            Rating = new RatingSummaryDto(averageRating, ratingCount),
             CreatedAt = product.CreatedAt,
             UpdatedAt = product.UpdatedAt ?? product.CreatedAt
         };
@@ -394,6 +449,97 @@ public sealed class ProductService : IProductService
             Message = $"Product status updated to {ProductLifecycle.ToApiName(product.Status)}.",
             UpdatedAt = product.UpdatedAt.Value
         };
+    }
+
+    public async Task<ProductStockResponseDto> AdjustStockAsync(
+        int productId,
+        int adjustment,
+        CancellationToken cancellationToken = default)
+    {
+        if (_db is null)
+        {
+            throw new InvalidOperationException(
+                "Atomic stock adjustment requires ApplicationDbContext.");
+        }
+
+        var seller = await ResolveSellerAsync(cancellationToken);
+        var existing = await _db.Products
+            .AsNoTracking()
+            .Where(p => p.ProductId == productId && p.SellerId == seller.SellerId)
+            .Select(p => new { p.ProductId, p.Status })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (existing is null)
+        {
+            throw new SellerUnavailableException(
+                "PRODUCT_NOT_FOUND",
+                "Product not found or does not belong to this seller.");
+        }
+
+        var now = DateTime.UtcNow;
+        if (_db.Database.IsRelational())
+        {
+            var affected = await _db.Products
+                .Where(p => p.ProductId == productId
+                    && p.SellerId == seller.SellerId
+                    && p.StockQuantity + adjustment >= 0)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(p => p.StockQuantity, p => p.StockQuantity + adjustment)
+                    .SetProperty(p => p.Status, p => p.StockQuantity + adjustment == 0
+                        ? ProductStatus.OutOfStock
+                        : p.Status)
+                    .SetProperty(p => p.UpdatedAt, now),
+                    cancellationToken);
+
+            if (affected == 0)
+            {
+                throw new ProductStatusConflictException(
+                    "INSUFFICIENT_STOCK",
+                    "Stock adjustment cannot drop quantity below 0.");
+            }
+        }
+        else
+        {
+            var tracked = await _db.Products
+                .FirstAsync(p => p.ProductId == productId && p.SellerId == seller.SellerId,
+                    cancellationToken);
+
+            if (tracked.StockQuantity + adjustment < 0)
+            {
+                throw new ProductStatusConflictException(
+                    "INSUFFICIENT_STOCK",
+                    "Stock adjustment cannot drop quantity below 0.");
+            }
+
+            tracked.StockQuantity += adjustment;
+            if (tracked.StockQuantity == 0)
+            {
+                tracked.Status = ProductStatus.OutOfStock;
+            }
+            tracked.UpdatedAt = now;
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+
+        var updated = await _db.Products
+            .AsNoTracking()
+            .Where(p => p.ProductId == productId)
+            .Select(p => new { p.StockQuantity, p.Status })
+            .FirstAsync(cancellationToken);
+
+        if (_stockNotifier is not null)
+        {
+            await _stockNotifier.NotifyStockUpdatedAsync(
+                productId,
+                updated.StockQuantity,
+                updated.Status,
+                cancellationToken);
+        }
+
+        var apiStatus = updated.Status == ProductStatus.OutOfStock
+            ? "out-of-stock"
+            : updated.Status.ToString().ToLowerInvariant();
+
+        return new ProductStockResponseDto(productId, updated.StockQuantity, apiStatus);
     }
 
 }

@@ -28,10 +28,14 @@ public sealed class OrderService : IOrderService
     private const decimal MaxOrderTotal = 9999999999.99m;
 
     private readonly ApplicationDbContext _db;
+    private readonly IProductStockNotifier? _stockNotifier;
 
-    public OrderService(ApplicationDbContext db)
+    public OrderService(
+        ApplicationDbContext db,
+        IProductStockNotifier? stockNotifier = null)
     {
         _db = db;
+        _stockNotifier = stockNotifier;
     }
 
     public async Task<OrderResponseDto> CreateAsync(
@@ -279,10 +283,34 @@ public sealed class OrderService : IOrderService
                 await _db.Products
                     .Where(product => product.ProductId == item.ProductId)
                     .ExecuteUpdateAsync(
-                        setters => setters.SetProperty(
-                            product => product.StockQuantity,
-                            product => product.StockQuantity - quantity),
+                        setters => setters
+                            .SetProperty(
+                                product => product.StockQuantity,
+                                product => product.StockQuantity - quantity)
+                            .SetProperty(
+                                product => product.Status,
+                                product => product.StockQuantity - quantity <= 0
+                                    ? ProductStatus.OutOfStock
+                                    : product.Status),
                         cancellationToken);
+
+                if (_stockNotifier is not null)
+                {
+                    var latest = await _db.Products
+                        .AsNoTracking()
+                        .Where(p => p.ProductId == item.ProductId)
+                        .Select(p => new { p.StockQuantity, p.Status })
+                        .FirstOrDefaultAsync(cancellationToken);
+
+                    if (latest is not null)
+                    {
+                        await _stockNotifier.NotifyStockUpdatedAsync(
+                            item.ProductId,
+                            latest.StockQuantity,
+                            latest.Status,
+                            cancellationToken);
+                    }
+                }
             }
         }
 
