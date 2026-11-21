@@ -1,20 +1,28 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using qatu_Backend.Bussiness.Dtos;
+using qatu_Backend.Bussiness.Interfaces;
+using qatu_Backend.Bussiness.Services;
 using qatu_Backend.DataAccess.Repositories;
-using qatu_Backend.Domain.Entities;
-using qatu_Backend.Domain.Enums;
 
 namespace qatu_Backend.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/me")]
 [Authorize]
-public sealed class CurrentUserController(ApplicationDbContext db) : ControllerBase
+public sealed class CurrentUserController : ControllerBase
 {
+    private readonly ICurrentUserService _currentUserService;
+
+    public CurrentUserController(
+        ApplicationDbContext db,
+        ICurrentUserService? currentUserService = null)
+    {
+        _currentUserService = currentUserService ?? new CurrentUserService(db);
+    }
+
     [HttpGet]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(CurrentUserProfileDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> GetCurrentUserProfile(CancellationToken cancellationToken)
     {
@@ -26,31 +34,12 @@ public sealed class CurrentUserController(ApplicationDbContext db) : ControllerB
                 "Authentication token is missing subject claim."));
         }
 
-        var user = await db.Users.FirstOrDefaultAsync(
-            u => u.ExternalIdentityId == sub,
+        var profile = await _currentUserService.GetProfileAsync(
+            sub,
+            User.FindFirst("email")?.Value,
             cancellationToken);
 
-        if (user is null)
-        {
-            user = new User
-            {
-                UserId = Guid.NewGuid(),
-                ExternalIdentityId = sub,
-                DisplayName = User.FindFirst("email")?.Value?.Split('@')[0] ?? "Usuario",
-                Role = UserRole.Buyer,
-                IsActive = true,
-                CreatedAt = DateTime.UtcNow
-            };
-            db.Users.Add(user);
-            await db.SaveChangesAsync(cancellationToken);
-        }
-
-        return Ok(new
-        {
-            user.UserId,
-            user.DisplayName,
-            role = user.Role.ToString().ToLowerInvariant()
-        });
+        return Ok(profile);
     }
 }
 

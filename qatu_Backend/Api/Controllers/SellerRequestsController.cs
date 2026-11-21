@@ -28,6 +28,39 @@ public sealed class SellerRequestsController : ControllerBase
         _sellerRequestService = sellerRequestService;
     }
 
+    [HttpGet("mine")]
+    [AuthorizeRoles(AppRole.Buyer)]
+    [ProducesResponseType(typeof(SellerRequestDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> Mine(CancellationToken cancellationToken)
+    {
+        if (_callerResolver is null || _sellerRequestService is null)
+        {
+            throw new InvalidOperationException(
+                "Seller request lookup requires authentication and business services.");
+        }
+
+        var resolution = await _callerResolver.ResolveAsync(cancellationToken);
+        if (resolution.Denial is not null)
+        {
+            return StatusCode(
+                resolution.Denial.StatusCode,
+                new ApiErrorDto(resolution.Denial.Code, resolution.Denial.Message));
+        }
+
+        var request = await _sellerRequestService.GetMineAsync(
+            resolution.Caller!.UserId,
+            cancellationToken);
+
+        return request is null
+            ? NotFound(new ApiErrorDto(
+                "SELLER_REQUEST_NOT_FOUND",
+                "The user has no seller requests."))
+            : Ok(request);
+    }
+
     [HttpGet]
     [AuthorizeRoles(AppRole.Admin)]
     [ProducesResponseType(typeof(SellerRequestPageDto), StatusCodes.Status200OK)]
