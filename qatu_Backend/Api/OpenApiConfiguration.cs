@@ -24,8 +24,7 @@ public static class OpenApiConfiguration
         |---|---|---|
         | `GET /api/v1/Products`, `GET /api/v1/products/{productId}` | Public | — |
         | `POST /api/v1/auth/login` | Public | Returns `{ token, user }`; wrong credentials return `401 INVALID_CREDENTIALS` |
-        | `POST /api/v1/auth/register` | Public | Proxies Supabase signup; `201 { requiresEmailConfirmation }`, duplicate email `409 EMAIL_ALREADY_EXISTS` |
-        | `GET /api/v1/me` | Authenticated | Only the caller's own profile |
+        | `GET /api/v1/me` | Authenticated | The caller's full profile and optional store information |
         | `GET /api/v1/seller/products`, `POST /api/v1/seller/products` | Seller | Only the caller's products |
         | `PUT /api/v1/seller/products/{productId}`, `PATCH /api/v1/seller/products/{productId}/status` | Seller | Foreign products return `404` |
         | `GET /api/v1/seller/dashboard` | Seller | Only the caller's workspace |
@@ -33,6 +32,7 @@ public static class OpenApiConfiguration
         | `GET /api/v1/users`, `GET /api/v1/users/{userId}` | Admin | Full user list with `role`/`q`/`page`/`limit` filters |
         | `PATCH /api/v1/users/{userId}` | Admin | Role change; invalid values return `400 INVALID_ROLE`, unknown users `404 USER_NOT_FOUND` |
         | `GET /api/v1/seller-requests` | Admin | Seller-request list with `status`/`page`/`limit` filters |
+        | `GET /api/v1/seller-requests/mine` | Buyer | Most recent seller request belonging to the caller |
         | `POST /api/v1/categories` | Admin | Creates a category; duplicate names return `409 CATEGORY_ALREADY_EXISTS` |
         | `GET /api/v1/dashboard/stats` | Admin | Marketplace metrics (`buyers`, `sellers`, `products`, `clients`) |
         | `GET /api/v1/admin/metrics/users` | Admin | `{ activeSellers, registeredUsers, buyersWithOrders }` |
