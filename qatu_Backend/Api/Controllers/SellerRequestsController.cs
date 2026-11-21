@@ -80,7 +80,7 @@ public sealed class SellerRequestsController : ControllerBase
 
         if (!string.IsNullOrWhiteSpace(status))
         {
-            if (!Enum.TryParse<SellerRequestStatus>(status, ignoreCase: true, out var parsedStatus))
+            if (!TryParseStatusFilter(status, out var parsedStatus))
             {
                 return BadRequest(new ApiErrorDto(
                     "INVALID_STATUS_FILTER",
@@ -128,7 +128,9 @@ public sealed class SellerRequestsController : ControllerBase
                 Url = network.Url
             }).ToList(),
             DateRequest = row.CreatedAt,
-            Status = row.Status.ToString().ToUpperInvariant()
+            Status = row.Status == SellerRequestStatus.Rejected
+                ? "DENIED"
+                : row.Status.ToString().ToUpperInvariant()
         }).ToList();
 
         return Ok(new SellerRequestPageDto
@@ -193,5 +195,16 @@ public sealed class SellerRequestsController : ControllerBase
             Code: ex.Code,
             Message: ex.Message));
         }
+    }
+
+    private static bool TryParseStatusFilter(string value, out SellerRequestStatus status)
+    {
+        if (string.Equals(value.Trim(), "DENIED", StringComparison.OrdinalIgnoreCase))
+        {
+            status = SellerRequestStatus.Rejected;
+            return true;
+        }
+
+        return Enum.TryParse(value.Trim(), ignoreCase: true, out status);
     }
 }

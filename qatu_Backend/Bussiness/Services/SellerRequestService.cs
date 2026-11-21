@@ -12,6 +12,8 @@ namespace qatu_Backend.Bussiness.Services;
 public sealed class SellerRequestService(ApplicationDbContext db)
     : ISellerRequestService
 {
+    public const int MaxReapplicationsAfterRejection = 3;
+
     public async Task<SellerRequestDto?> GetMineAsync(
         Guid userId,
         CancellationToken cancellationToken = default)
@@ -24,7 +26,19 @@ public sealed class SellerRequestService(ApplicationDbContext db)
             .OrderByDescending(existing => existing.CreatedAt)
             .FirstOrDefaultAsync(cancellationToken);
 
-        return request is null ? null : Map(request, request.User.DisplayName);
+        if (request is null)
+        {
+            return null;
+        }
+
+        var rejectedCount = await db.SellerRequests
+            .AsNoTracking()
+            .CountAsync(
+                existing => existing.UserId == userId
+                    && existing.Status == SellerRequestStatus.Rejected,
+                cancellationToken);
+
+        return Map(request, request.User.DisplayName, rejectedCount);
     }
 
     public async Task<SellerRequestDto> CreateAsync(
@@ -57,7 +71,13 @@ public sealed class SellerRequestService(ApplicationDbContext db)
             .OrderByDescending(existing => existing.CreatedAt)
             .FirstOrDefaultAsync(cancellationToken);
 
-        EnsureRequestCanBeCreated(previousRequest);
+        var rejectedCount = await db.SellerRequests
+            .CountAsync(
+                existing => existing.UserId == userId
+                    && existing.Status == SellerRequestStatus.Rejected,
+                cancellationToken);
+
+        EnsureRequestCanBeCreated(previousRequest, rejectedCount);
 
         var sellerRequest = new SellerRequest
         {
@@ -90,10 +110,12 @@ public sealed class SellerRequestService(ApplicationDbContext db)
                 "A seller request is already pending.");
         }
 
-        return Map(sellerRequest, userName);
+        return Map(sellerRequest, userName, rejectedCount);
     }
 
-    private static void EnsureRequestCanBeCreated(SellerRequest? previousRequest)
+    private static void EnsureRequestCanBeCreated(
+        SellerRequest? previousRequest,
+        int rejectedCount)
     {
         if (previousRequest?.Status == SellerRequestStatus.Pending)
         {
@@ -112,17 +134,18 @@ public sealed class SellerRequestService(ApplicationDbContext db)
         if (previousRequest?.Status != SellerRequestStatus.Rejected)
             return;
 
-        var rejectedAt = previousRequest.ReviewedAt ?? previousRequest.CreatedAt;
-        var nextAllowedAt = rejectedAt.AddMonths(2);
-        if (DateTime.UtcNow < nextAllowedAt)
+        if (rejectedCount > MaxReapplicationsAfterRejection)
         {
             throw new SellerRequestConflictException(
-                "SELLER_REQUEST_COOLDOWN",
-                $"A new request can be submitted after {nextAllowedAt:O}.");
+                "SELLER_REQUEST_LIMIT_REACHED",
+                $"Maximum number of seller re-applications ({MaxReapplicationsAfterRejection}) reached after rejection.");
         }
     }
 
-    private static SellerRequestDto Map(SellerRequest request, string userName) => new()
+    private static SellerRequestDto Map(
+        SellerRequest request,
+        string userName,
+        int rejectedCount) => new()
     {
         Id = request.SellerRequestId,
         UserId = request.UserId,
@@ -136,6 +159,10 @@ public sealed class SellerRequestService(ApplicationDbContext db)
             Url = network.Url
         }).ToList(),
         DateRequest = request.CreatedAt,
-        Status = request.Status.ToString().ToUpperInvariant()
+        Status = request.Status.ToString().ToUpperInvariant(),
+        RejectionCount = rejectedCount,
+        RemainingReapplications = Math.Max(
+            0,
+            MaxReapplicationsAfterRejection - Math.Max(0, rejectedCount - 1))
     };
 }

@@ -11,6 +11,8 @@ public sealed class SellerRequestDto
     public required IReadOnlyCollection<SellerSocialNetworkDto> SocialNetworks { get; init; }
     public DateTime DateRequest { get; init; }
     public string Status { get; init; } = "PENDING";
+    public int RejectionCount { get; init; }
+    public int RemainingReapplications { get; init; } = 3;
 }
 
 public sealed class CreateSellerRequestDto
