@@ -446,11 +446,37 @@ Errors use the `{ "error": { "code", "message", "requestId" } }` envelope. The
 full role-endpoint matrix is published in the OpenAPI document (`/swagger` in
 Development) and exposed per operation through `x-required-roles`.
 
+## Simulated order payment
+
+`POST /api/v1/orders` creates an order and immediately simulates payment; this
+does **not** charge money. If stock is sufficient, the response has status
+`paid` and stock is reduced. Otherwise, it has status `cancelled` and stock is
+unchanged. Both outcomes are returned with `201 Created` because an order was
+created. Reusing the same `Idempotency-Key` for the same request returns the
+existing order without another deduction.
+
+The authenticated buyer can still call
+`POST /api/v1/orders/{orderId}/simulate-payment` for an existing pending
+order. Foreign orders return `404`. Only paid or completed orders qualify for
+product comments.
+
+Order creation, the stock update, and the final status occur in one transaction. See
+[`Orders.http`](qatu_Backend/Orders.http) for example requests.
+
 ## Tests
 
-The `qatu_Backend.UnitTests` project contains the unit tests (xUnit with the
-EF Core in-memory provider, so no database is needed to run them):
+The `qatu_Backend.UnitTests` project includes xUnit tests. Most use the EF Core
+in-memory provider:
 
 ```bash
 dotnet test
+```
+
+Payment concurrency tests require a **dedicated** PostgreSQL database named
+`qatu_test`. They create tables and test data and are skipped unless the
+connection string is supplied:
+
+```bash
+QATU_PAYMENT_TEST_CONNECTION='Host=localhost;Database=qatu_test;Username=...;Password=...' \
+  dotnet test --filter FullyQualifiedName~SimulatedPaymentPostgresTests
 ```

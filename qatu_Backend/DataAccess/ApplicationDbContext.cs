@@ -55,6 +55,11 @@ public class ApplicationDbContext : DbContext
             entity.Property(e => e.Price)
                 .HasPrecision(12, 2);
 
+            entity.Property(e => e.Currency)
+                .HasMaxLength(3)
+                .HasDefaultValue("USD")
+                .IsRequired();
+
             entity.Property(e => e.Status)
                 .HasConversion<string>()
                 .HasMaxLength(20);
@@ -308,13 +313,21 @@ public class ApplicationDbContext : DbContext
 
             entity.Property(e => e.Status)
                 .HasConversion<int>()
-                .HasDefaultValue(OrderStatus.Paid)
+                .HasDefaultValue(OrderStatus.Pending)
                 .HasSentinel((OrderStatus)0)
                 .IsRequired();
 
             entity.Property(e => e.TotalAmount)
                 .HasPrecision(12, 2)
                 .IsRequired();
+
+            entity.Property(e => e.Currency)
+                .HasMaxLength(3)
+                .HasDefaultValue("USD")
+                .IsRequired();
+
+            entity.Property(e => e.IdempotencyKey)
+                .HasMaxLength(128);
 
             entity.Property(e => e.CreatedAt)
                 .IsRequired();
@@ -329,6 +342,11 @@ public class ApplicationDbContext : DbContext
 
             entity.HasIndex(e => e.BuyerId)
                 .HasDatabaseName("IX_Orders_BuyerId");
+
+            entity.HasIndex(e => new { e.BuyerId, e.IdempotencyKey })
+                .HasDatabaseName("UX_Orders_BuyerId_IdempotencyKey")
+                .IsUnique()
+                .HasFilter("\"IdempotencyKey\" IS NOT NULL");
         });
 
         modelBuilder.Entity<OrderItem>(entity =>
@@ -344,9 +362,17 @@ public class ApplicationDbContext : DbContext
             entity.Property(e => e.Quantity)
                 .IsRequired();
 
+            entity.Property(e => e.ProductName)
+                .IsRequired()
+                .HasMaxLength(150);
+
             entity.Property(e => e.UnitPrice)
                 .HasPrecision(12, 2)
                 .IsRequired();
+
+            entity.Property(e => e.Currency)
+                .IsRequired()
+                .HasMaxLength(3);
 
             entity.HasOne(e => e.Order)
                 .WithMany(e => e.Items)

@@ -26,6 +26,7 @@ public sealed class ProductService : IProductService
                 Name = product.Name,
                 Description = product.Description,
                 Price = product.Price,
+                Currency = product.Currency,
                 StockQuantity = product.StockQuantity,
                 MainImageUrl = product.Images
                     .OrderBy(image => image.DisplayOrder)
@@ -76,6 +77,7 @@ public sealed class ProductService : IProductService
             Name = product.Name,
             Description = product.Description,
             Price = product.Price,
+            Currency = product.Currency,
             StockQuantity = product.StockQuantity,
             Seller = new SellerSummaryDto
             {
@@ -117,6 +119,7 @@ public sealed class ProductService : IProductService
             ProductId = product.ProductId,
             Name = product.Name,
             Price = product.Price,
+            Currency = product.Currency,
             StockQuantity = product.StockQuantity,
             Status = product.Status.ToString().ToLower(),
             MainImageUrl = product.Images.OrderBy(i => i.DisplayOrder).Select(i => i.Url).FirstOrDefault(),
@@ -189,6 +192,9 @@ public sealed class ProductService : IProductService
 
         if (request.Price.HasValue)
             product.Price = request.Price.Value;
+
+        if (request.Currency is not null)
+            product.Currency = request.Currency.Trim().ToUpperInvariant();
 
         if (request.StockQuantity.HasValue)
             product.StockQuantity = request.StockQuantity.Value;
@@ -269,6 +275,7 @@ public sealed class ProductService : IProductService
             Name = request.Name,
             Description = request.Description,
             Price = request.Price,
+            Currency = request.Currency,
             StockQuantity = request.StockQuantity,
             CategoryIds = request.CategoryIds,
             Images = request.Images

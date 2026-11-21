@@ -17,6 +17,8 @@ public sealed class PublishProductRequestDto
 
     public decimal? Price { get; init; }
 
+    public string? Currency { get; init; }
+
     public int? StockQuantity
     {
         get => _stockQuantity;

@@ -21,6 +21,7 @@ public static class ProductValidator
         var errors = new List<ValidationErrorDetailDto>();
 
         CheckName(product, errors);
+        CheckCurrency(product, errors);
         CheckMaxDescription(product, errors);
         CheckImages(product, errors);
         CheckMaxCategories(product, errors);
@@ -42,6 +43,8 @@ public static class ProductValidator
         {
             errors.Add(new("stockQuantity", "Stock quantity must be at least 1."));
         }
+
+        CheckCurrency(product, errors);
 
         if ((priceWasProvided || product.Price != 0)
             && (product.Price < MinPrice || product.Price > MaxPrice))
@@ -91,6 +94,7 @@ public static class ProductValidator
         }
 
         CheckName(product, errors);
+        CheckCurrency(product, errors);
         CheckMinimumStock(product, errors);
 
         if (product.Price < MinPrice || product.Price > MaxPrice)
@@ -131,6 +135,14 @@ public static class ProductValidator
         if (string.IsNullOrWhiteSpace(product.Name) || product.Name.Trim().Length < MinNameLength)
         {
             errors.Add(new("name", $"Product name is required and must have at least {MinNameLength} characters."));
+        }
+    }
+
+    private static void CheckCurrency(Product product, List<ValidationErrorDetailDto> errors)
+    {
+        if (product.Currency.Length != 3 || product.Currency.Any(character => !char.IsAsciiLetterUpper(character)))
+        {
+            errors.Add(new("currency", "Currency must be a three-letter ISO code, such as USD."));
         }
     }
 

@@ -159,6 +159,29 @@ public sealed class ProductCommentServiceTests
         Assert.Equal("PURCHASE_REQUIRED", ex.Code);
     }
 
+    [Theory]
+    [InlineData(OrderStatus.Pending)]
+    [InlineData(OrderStatus.Cancelled)]
+    public async Task CreateAsync_UnpaidOrder_DoesNotAllowComment(OrderStatus status)
+    {
+        await using var db = CreateDatabase();
+        var (buyer, _, product) = await SeedPurchaseAsync(db, ProductStatus.Published);
+        var order = await db.Orders.SingleAsync();
+        order.Status = status;
+        await db.SaveChangesAsync();
+
+        var service = new ProductCommentService(db);
+        var exception = await Assert.ThrowsAsync<ProductCommentException>(() =>
+            service.CreateAsync(
+                product.ProductId,
+                buyer.UserId,
+                buyer.DisplayName,
+                new CreateProductCommentRequestDto("Buen producto", 5)));
+
+        Assert.Equal(403, exception.StatusCode);
+        Assert.Equal("PURCHASE_REQUIRED", exception.Code);
+    }
+
     [Fact]
     public async Task CreateAsync_DuplicateCommentBySameBuyer_Throws409()
     {

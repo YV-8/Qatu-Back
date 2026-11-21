@@ -8,6 +8,7 @@ public class Product
     public required string Name { get; set; }
     public string? Description { get; set; }
     public decimal Price { get; set; }
+    public string Currency { get; set; } = "USD";
     public int StockQuantity { get; set; }
     public Guid SellerId { get; set; }
     public SellerProfile Seller { get; set; } = null!;

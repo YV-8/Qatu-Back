@@ -28,7 +28,7 @@ public static class OpenApiConfiguration
         | `GET /api/v1/seller/products`, `POST /api/v1/seller/products` | Seller | Only the caller's products |
         | `PUT /api/v1/seller/products/{productId}`, `PATCH /api/v1/seller/products/{productId}/status` | Seller | Foreign products return `404` |
         | `GET /api/v1/seller/dashboard` | Seller | Only the caller's workspace |
-        | `* /api/v1/orders/**` | Buyer | Only the caller's orders; foreign orders return `404` (Orders module pending) |
+        | `POST /api/v1/orders`, `GET /api/v1/orders/{orderId}`, `POST /api/v1/orders/{orderId}/simulate-payment` | Buyer | Orders belong to the caller; creation requires `Idempotency-Key` and simulates payment without charging money |
         | `GET /api/v1/users`, `GET /api/v1/users/{userId}` | Admin | Full user list with `role`/`q`/`page`/`limit` filters |
         | `PATCH /api/v1/users/{userId}` | Admin | Role change; invalid values return `400 INVALID_ROLE`, unknown users `404 USER_NOT_FOUND` |
         | `GET /api/v1/seller-requests` | Admin | Seller-request list with `status`/`page`/`limit` filters |

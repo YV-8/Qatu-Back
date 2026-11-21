@@ -130,7 +130,10 @@ public sealed partial class ProductCommentService : IProductCommentService
         var hasPurchased = await _db.OrderItems
             .AsNoTracking()
             .AnyAsync(
-                oi => oi.ProductId == productId && oi.Order.BuyerId == buyerId,
+                oi => oi.ProductId == productId
+                    && oi.Order.BuyerId == buyerId
+                    && (oi.Order.Status == OrderStatus.Paid
+                        || oi.Order.Status == OrderStatus.Completed),
                 cancellationToken);
 
         if (!hasPurchased)
