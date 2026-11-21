@@ -211,7 +211,10 @@ namespace qatu_Backend.DataAccess.Migrations
 
                     b.HasIndex("SellerId");
 
-                    b.ToTable("Products", (string)null);
+                    b.ToTable("Products", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Products_Currency_USD", "\"Currency\" = 'USD'");
+                        });
                 });
 
             modelBuilder.Entity("qatu_Backend.Domain.Entities.ProductImage", b =>

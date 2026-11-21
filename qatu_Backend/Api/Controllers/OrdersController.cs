@@ -23,7 +23,7 @@ public sealed class OrdersController : ControllerBase
 
     [HttpPost]
     [EndpointSummary("Create an order and simulate payment")]
-    [EndpointDescription("Creates an order with the current product details and simulates payment without charging money. Returns paid and deducts stock when available, or cancelled without deducting stock. Requires an Idempotency-Key for safe retries.")]
+    [EndpointDescription("Creates an order for a list of products at their current USD prices and simulates payment without charging money. Returns paid and deducts stock when all items are available, or cancelled without deducting stock. Requires an Idempotency-Key for safe retries.")]
     [ProducesResponseType(typeof(OrderResponseDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]

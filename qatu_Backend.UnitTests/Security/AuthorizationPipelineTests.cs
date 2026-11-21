@@ -227,6 +227,22 @@ public sealed class AuthorizationPipelineTests
     }
 
     [Fact]
+    public async Task CreateProduct_WithLegacyNonUsdCurrency_Returns422()
+    {
+        await using var database = await CallerTestData.CreateDatabaseAsync();
+        await using var app = await StartAppAsync(database);
+        using var client = app.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Sub", CallerTestData.ApprovedSellerSubject);
+
+        using var response = await client.PostAsJsonAsync(
+            "/api/v1/seller/products",
+            new { name = "Handmade bag", price = 20, stockQuantity = 1, currency = "EUR" });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.Empty(database.Products);
+    }
+
+    [Fact]
     public async Task CreateCategory_WithAdmin_PersistsAndIsPubliclyVisible()
     {
         await using var database = await CallerTestData.CreateDatabaseAsync();

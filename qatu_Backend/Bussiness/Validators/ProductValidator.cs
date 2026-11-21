@@ -140,9 +140,9 @@ public static class ProductValidator
 
     private static void CheckCurrency(Product product, List<ValidationErrorDetailDto> errors)
     {
-        if (product.Currency.Length != 3 || product.Currency.Any(character => !char.IsAsciiLetterUpper(character)))
+        if (product.Currency != "USD")
         {
-            errors.Add(new("currency", "Currency must be a three-letter ISO code, such as USD."));
+            errors.Add(new("currency", "Product prices must be in USD."));
         }
     }
 

@@ -448,12 +448,18 @@ Development) and exposed per operation through `x-required-roles`.
 
 ## Simulated order payment
 
-`POST /api/v1/orders` creates an order and immediately simulates payment; this
-does **not** charge money. If stock is sufficient, the response has status
-`paid` and stock is reduced. Otherwise, it has status `cancelled` and stock is
-unchanged. Both outcomes are returned with `201 Created` because an order was
-created. Reusing the same `Idempotency-Key` for the same request returns the
-existing order without another deduction.
+`POST /api/v1/orders` accepts an `items` array of product IDs and quantities,
+creates a single order, and immediately simulates payment; this does **not**
+charge money. Each product must appear once. All product prices are in USD;
+the database migration verifies this without changing existing prices. Product
+names, unit prices and currency are saved on each order item.
+
+If stock is sufficient for every item, the response has status `paid` and all
+stock is reduced. Otherwise, it has status `cancelled` and no stock is reduced.
+Both outcomes return `201 Created` because an order was created. Reusing the
+same `Idempotency-Key` and the same products and quantities returns the
+existing order without another deduction, even if items are reordered.
+The previous single-product `productId`/`quantity` payload remains supported.
 
 Only the buyer can access their order; foreign orders return `404`. Only paid
 or completed orders qualify for product comments.

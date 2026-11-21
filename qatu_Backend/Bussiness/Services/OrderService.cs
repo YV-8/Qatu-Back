@@ -25,6 +25,7 @@ public sealed class OrderService : IOrderService
 {
     private const int MaxIdempotencyKeyLength = 128;
     private const string IdempotencyIndexName = "UX_Orders_BuyerId_IdempotencyKey";
+    private const decimal MaxOrderTotal = 9999999999.99m;
 
     private readonly ApplicationDbContext _db;
 
@@ -55,13 +56,7 @@ public sealed class OrderService : IOrderService
                 $"The Idempotency-Key header cannot exceed {MaxIdempotencyKeyLength} characters.");
         }
 
-        if (request.ProductId <= 0 || request.Quantity <= 0)
-        {
-            throw new OrderException(
-                StatusCodes.Status400BadRequest,
-                "INVALID_ORDER",
-                "ProductId and quantity must be greater than zero.");
-        }
+        var requestedItems = NormalizeItems(request);
 
         var existingOrder = await FindByIdempotencyKeyAsync(
             buyerId,
@@ -69,24 +64,57 @@ public sealed class OrderService : IOrderService
             cancellationToken);
         if (existingOrder is not null)
         {
-            return ReturnExistingOrConflict(existingOrder, request);
+            return ReturnExistingOrConflict(existingOrder, requestedItems);
         }
 
-        var product = await _db.Products
+        var productIds = requestedItems.Select(item => item.ProductId).ToArray();
+        var products = await _db.Products
             .AsNoTracking()
-            .Include(candidate => candidate.Seller)
-            .FirstOrDefaultAsync(
-                candidate => candidate.ProductId == request.ProductId
+            .Where(
+                candidate => productIds.Contains(candidate.ProductId)
                     && candidate.Status == ProductStatus.Published
-                    && candidate.Seller.Status == SellerStatus.Approved,
-                cancellationToken);
+                    && candidate.Seller.Status == SellerStatus.Approved)
+            .ToDictionaryAsync(candidate => candidate.ProductId, cancellationToken);
 
-        if (product is null)
+        if (products.Count != requestedItems.Count)
         {
             throw new OrderException(
                 StatusCodes.Status404NotFound,
                 "PRODUCT_NOT_FOUND",
-                "The published product does not exist.");
+                "One or more published products do not exist.");
+        }
+
+        if (products.Values.Any(product => product.Currency != "USD"))
+        {
+            throw new OrderException(
+                StatusCodes.Status409Conflict,
+                "UNSUPPORTED_CURRENCY",
+                "All product prices must be in USD.");
+        }
+
+        decimal totalAmount = 0;
+        var orderItems = new List<OrderItem>(requestedItems.Count);
+        foreach (var item in requestedItems)
+        {
+            var product = products[item.ProductId];
+            totalAmount += product.Price * item.Quantity;
+            if (totalAmount > MaxOrderTotal)
+            {
+                throw new OrderException(
+                    StatusCodes.Status400BadRequest,
+                    "ORDER_TOTAL_TOO_LARGE",
+                    "The order total exceeds the supported amount.");
+            }
+
+            orderItems.Add(new OrderItem
+            {
+                ProductId = product.ProductId,
+                ProductName = product.Name,
+                SellerId = product.SellerId,
+                Quantity = item.Quantity,
+                UnitPrice = product.Price,
+                Currency = product.Currency
+            });
         }
 
         var now = DateTime.UtcNow;
@@ -94,23 +122,12 @@ public sealed class OrderService : IOrderService
         {
             BuyerId = buyerId,
             Status = OrderStatus.Pending,
-            TotalAmount = product.Price * request.Quantity,
-            Currency = product.Currency,
+            TotalAmount = totalAmount,
+            Currency = "USD",
             IdempotencyKey = idempotencyKey,
             CreatedAt = now,
             UpdatedAt = now,
-            Items =
-            [
-                new OrderItem
-                {
-                    ProductId = product.ProductId,
-                    ProductName = product.Name,
-                    SellerId = product.SellerId,
-                    Quantity = request.Quantity,
-                    UnitPrice = product.Price,
-                    Currency = product.Currency
-                }
-            ]
+            Items = orderItems
         };
 
         _db.Orders.Add(order);
@@ -131,7 +148,7 @@ public sealed class OrderService : IOrderService
                 throw;
             }
 
-            return ReturnExistingOrConflict(existingOrder, request);
+            return ReturnExistingOrConflict(existingOrder, requestedItems);
         }
 
         return ToResponse(order);
@@ -295,14 +312,56 @@ public sealed class OrderService : IOrderService
                 order => order.BuyerId == buyerId && order.IdempotencyKey == idempotencyKey,
                 cancellationToken);
 
-    private static OrderResponseDto ReturnExistingOrConflict(
-        Order order,
+    private static IReadOnlyList<CreateOrderItemRequestDto> NormalizeItems(
         CreateOrderRequestDto request)
     {
-        var item = order.Items.SingleOrDefault();
-        if (item is null
-            || item.ProductId != request.ProductId
-            || item.Quantity != request.Quantity)
+        var hasLegacyFields = request.ProductId.HasValue || request.Quantity.HasValue;
+        if (request.Items is not null && hasLegacyFields)
+        {
+            throw new OrderException(
+                StatusCodes.Status400BadRequest,
+                "INVALID_ORDER",
+                "Use either items or the single-product fields, not both.");
+        }
+
+        IReadOnlyList<CreateOrderItemRequestDto?> items = request.Items
+            ?? (request.ProductId.HasValue && request.Quantity.HasValue
+                ? [new CreateOrderItemRequestDto
+                    { ProductId = request.ProductId.Value, Quantity = request.Quantity.Value }]
+                : []);
+
+        if (items.Count == 0
+            || items.Any(item => item is null || item.ProductId <= 0 || item.Quantity <= 0))
+        {
+            throw new OrderException(
+                StatusCodes.Status400BadRequest,
+                "INVALID_ORDER",
+                "Provide at least one product with a positive productId and quantity.");
+        }
+
+        var validItems = items.Select(item => item!).ToArray();
+        if (validItems.Select(item => item.ProductId).Distinct().Count() != validItems.Length)
+        {
+            throw new OrderException(
+                StatusCodes.Status400BadRequest,
+                "DUPLICATE_PRODUCT",
+                "Each product may appear only once in an order.");
+        }
+
+        return validItems;
+    }
+
+    private static OrderResponseDto ReturnExistingOrConflict(
+        Order order,
+        IReadOnlyList<CreateOrderItemRequestDto> requestedItems)
+    {
+        var existingItems = order.Items
+            .GroupBy(item => item.ProductId)
+            .ToDictionary(group => group.Key, group => group.Sum(item => (long)item.Quantity));
+        if (existingItems.Count != requestedItems.Count
+            || requestedItems.Any(item =>
+                !existingItems.TryGetValue(item.ProductId, out var quantity)
+                || quantity != item.Quantity))
         {
             throw new OrderException(
                 StatusCodes.Status409Conflict,

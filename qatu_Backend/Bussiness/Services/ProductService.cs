@@ -4,6 +4,7 @@ using qatu_Backend.Domain.Entities;
 using qatu_Backend.Domain.Enums;
 using qatu_Backend.Domain.Interfaces;
 using qatu_Backend.Bussiness.Validators;
+using System.Text.Json;
 
 namespace qatu_Backend.Bussiness.Services;
 
@@ -184,6 +185,8 @@ public sealed class ProductService : IProductService
     private async Task ApplyChangesAsync(
     Product product, PublishProductRequestDto request, CancellationToken ct)
     {
+        ValidateLegacyCurrency(request.AdditionalProperties);
+
         if (request.Name is not null)
             product.Name = request.Name.Trim();
 
@@ -192,9 +195,6 @@ public sealed class ProductService : IProductService
 
         if (request.Price.HasValue)
             product.Price = request.Price.Value;
-
-        if (request.Currency is not null)
-            product.Currency = request.Currency.Trim().ToUpperInvariant();
 
         if (request.StockQuantity.HasValue)
             product.StockQuantity = request.StockQuantity.Value;
@@ -275,7 +275,7 @@ public sealed class ProductService : IProductService
             Name = request.Name,
             Description = request.Description,
             Price = request.Price,
-            Currency = request.Currency,
+            AdditionalProperties = request.AdditionalProperties,
             StockQuantity = request.StockQuantity,
             CategoryIds = request.CategoryIds,
             Images = request.Images
@@ -306,6 +306,26 @@ public sealed class ProductService : IProductService
             Message = $"Product updated successfully. Status: {ProductLifecycle.ToApiName(product.Status)}",
             UpdatedAt = product.UpdatedAt.Value
         };
+    }
+
+    private static void ValidateLegacyCurrency(IDictionary<string, JsonElement>? properties)
+    {
+        if (properties is null)
+        {
+            return;
+        }
+
+        foreach (var (name, value) in properties)
+        {
+            if (name.Equals("currency", StringComparison.OrdinalIgnoreCase)
+                && value.ValueKind != JsonValueKind.Null
+                && (value.ValueKind != JsonValueKind.String
+                    || !string.Equals(value.GetString()?.Trim(), "USD", StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new IncompleteProductException(
+                    [new ValidationErrorDetailDto("currency", "Product prices must be in USD.")]);
+            }
+        }
     }
 
     public async Task<ProductUpdateResponseDto> UpdateProductStatusAsync(

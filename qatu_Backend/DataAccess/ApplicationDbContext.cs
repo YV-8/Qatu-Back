@@ -42,7 +42,8 @@ public class ApplicationDbContext : DbContext
 
         modelBuilder.Entity<Product>(entity =>
         {
-            entity.ToTable("Products");
+            entity.ToTable("Products", table =>
+                table.HasCheckConstraint("CK_Products_Currency_USD", "\"Currency\" = 'USD'"));
             entity.HasKey(e => e.ProductId);
 
             entity.Property(e => e.Name)
