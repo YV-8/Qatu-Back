@@ -5,6 +5,8 @@ variables:
   BUILD_CONFIGURATION: "Release"
   NUGET_PACKAGES: "$CI_PROJECT_DIR/.nuget/packages"
   DOCKER_TLS_CERTDIR: "/certs"
+  INFRA_PROJECT_PATH: "jala-university1/cohort-5/ES.CSSD-245.GA.T2.26.M2/SB/capstone/group-b/qatu_infrestructure"
+  INFRA_BRANCH: "main"
 
 cache:
   key: "$CI_COMMIT_REF_SLUG-nuget"
@@ -18,6 +20,7 @@ stages:
   - versioning
   - build_image
   - push_image
+  - trigger_infra
 
 compile-job:
   stage: compile
@@ -127,3 +130,16 @@ push-container-image-job:
       fi
   after_script:
     - docker logout "$CI_REGISTRY" || true
+
+trigger-infrastructure-job:
+  stage: trigger_infra
+  needs:
+    - push-container-image-job
+    - semantic-version-job
+  variables:
+    BACKEND_IMAGE: "${CI_REGISTRY_IMAGE}:${IMAGE_TAG}"
+    BACKEND_IMAGE_TAG: "${IMAGE_TAG}"
+  trigger:
+    project: "${INFRA_PROJECT_PATH}"
+    branch: "${INFRA_BRANCH}"
+    strategy: depend
