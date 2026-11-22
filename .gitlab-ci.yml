@@ -93,6 +93,8 @@ semantic-version-job:
   artifacts:
     reports:
       dotenv: build.env
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
 
 build-container-image-job:
   stage: build_image
@@ -110,6 +112,8 @@ build-container-image-job:
     expire_in: 1 hour
     paths:
       - image.tar
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
 
 push-container-image-job:
   stage: push_image
@@ -130,6 +134,8 @@ push-container-image-job:
       fi
   after_script:
     - docker logout "$CI_REGISTRY" || true
+  rules:
+  - if: $CI_COMMIT_BRANCH == "main"
 
 trigger-infrastructure-job:
   stage: trigger_infra
@@ -143,3 +149,5 @@ trigger-infrastructure-job:
     project: "${INFRA_PROJECT_PATH}"
     branch: "${INFRA_BRANCH}"
     strategy: depend
+  rules:
+  - if: $CI_COMMIT_BRANCH == "main"
