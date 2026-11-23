@@ -123,7 +123,9 @@ public static class OpenApiConfiguration
                 "Users",
                 "Dashboard"
             ];
-            var existingTags = document.Tags.ToDictionary(t => t.Name, StringComparer.Ordinal);
+            var existingTags = document.Tags
+                .Where(t => !string.IsNullOrEmpty(t.Name))
+                .ToDictionary(t => t.Name!, StringComparer.Ordinal);
             document.Tags.Clear();
             foreach (var tagName in preferredTagOrder)
             {

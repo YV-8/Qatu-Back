@@ -4,6 +4,9 @@ variables:
   SOLUTION_FILE: "qatu_Backend.slnx"
   BUILD_CONFIGURATION: "Release"
   NUGET_PACKAGES: "$CI_PROJECT_DIR/.nuget/packages"
+  DOCKER_TLS_CERTDIR: "/certs"
+  INFRA_PROJECT_PATH: "jala-university1/cohort-5/ES.CSSD-245.GA.T2.26.M2/SB/capstone/group-b/qatu_infrestructure"
+  INFRA_BRANCH: "main"
 
 cache:
   key: "$CI_COMMIT_REF_SLUG-nuget"
@@ -14,6 +17,10 @@ stages:
   - compile
   - unit_tests
   - coverage
+  - versioning
+  - build_image
+  - push_image
+  - trigger_infra
 
 compile-job:
   stage: compile
@@ -72,3 +79,75 @@ coverage-job:
       coverage_report:
         coverage_format: cobertura
         path: TestResults/**/coverage.cobertura.xml
+
+semantic-version-job:
+  stage: versioning
+  image:
+    name: alpine/git:latest
+    entrypoint: [""]
+  needs:
+    - coverage-job
+  script:
+    - git fetch --tags --force
+    - sh scripts/compute-version.sh
+  artifacts:
+    reports:
+      dotenv: build.env
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+
+build-container-image-job:
+  stage: build_image
+  image: docker:27-cli
+  services:
+    - docker:27-dind
+  needs:
+    - coverage-job
+    - semantic-version-job
+  script:
+    - echo "Building image ${CI_REGISTRY_IMAGE}:${IMAGE_TAG}"
+    - docker build -t "${CI_REGISTRY_IMAGE}:${IMAGE_TAG}" .
+    - docker save -o image.tar "${CI_REGISTRY_IMAGE}:${IMAGE_TAG}"
+  artifacts:
+    expire_in: 1 hour
+    paths:
+      - image.tar
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+
+push-container-image-job:
+  stage: push_image
+  image: docker:27-cli
+  services:
+    - docker:27-dind
+  needs:
+    - build-container-image-job
+    - semantic-version-job
+  script:
+    - docker load -i image.tar
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker push "${CI_REGISTRY_IMAGE}:${IMAGE_TAG}"
+    - |
+      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
+        docker tag "${CI_REGISTRY_IMAGE}:${IMAGE_TAG}" "${CI_REGISTRY_IMAGE}:latest"
+        docker push "${CI_REGISTRY_IMAGE}:latest"
+      fi
+  after_script:
+    - docker logout "$CI_REGISTRY" || true
+  rules:
+  - if: $CI_COMMIT_BRANCH == "main"
+
+trigger-infrastructure-job:
+  stage: trigger_infra
+  needs:
+    - push-container-image-job
+    - semantic-version-job
+  variables:
+    BACKEND_IMAGE: "${CI_REGISTRY_IMAGE}:${IMAGE_TAG}"
+    BACKEND_IMAGE_TAG: "${IMAGE_TAG}"
+  trigger:
+    project: "${INFRA_PROJECT_PATH}"
+    branch: "${INFRA_BRANCH}"
+    strategy: depend
+  rules:
+  - if: $CI_COMMIT_BRANCH == "main"
