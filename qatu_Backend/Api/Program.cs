@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OData.ModelBuilder;
 using qatu_Backend.Api;
+using qatu_Backend.Api.Hubs;
 using qatu_Backend.Bussiness.Dtos;
 using qatu_Backend.Bussiness.Interfaces;
 using qatu_Backend.Bussiness.Services;
@@ -168,6 +169,39 @@ builder.Services.AddScoped<ISellerRequestService, SellerRequestService>();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
+builder.Services.AddScoped<IProductCommentService, ProductCommentService>();
+builder.Services.AddScoped<IProductStockNotifier, SignalRProductStockNotifier>();
+builder.Services.AddSignalR();
+builder.Services.AddScoped<IOrderService, OrderService>();
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new ApiErrorDto(
+                "RATE_LIMIT_EXCEEDED",
+                "Too many comment requests. Please wait a minute before trying again."),
+            cancellationToken);
+    };
+    options.AddPolicy("ProductCommentsPolicy", httpContext =>
+    {
+        var userKey = httpContext.User.FindFirst("sub")?.Value
+            ?? httpContext.Connection.RemoteIpAddress?.ToString()
+            ?? "anonymous";
+        return System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+            userKey,
+            _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    });
+});
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseNpgsql(connectionString));
 
@@ -248,5 +282,6 @@ app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<ProductUpdatesHub>("/hubs/products");
 
 app.Run();

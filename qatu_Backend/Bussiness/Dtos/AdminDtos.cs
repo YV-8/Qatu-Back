@@ -11,6 +11,8 @@ public sealed class SellerRequestDto
     public required IReadOnlyCollection<SellerSocialNetworkDto> SocialNetworks { get; init; }
     public DateTime DateRequest { get; init; }
     public string Status { get; init; } = "PENDING";
+    public int RejectionCount { get; init; }
+    public int RemainingReapplications { get; init; } = 3;
 }
 
 public sealed class CreateSellerRequestDto
@@ -53,3 +55,16 @@ public sealed class AdminUserMetricsDto
     public int RegisteredUsers { get; init; }
     public int BuyersWithOrders { get; init; }
 }
+
+public sealed record RejectSellerRequestDto(string? Reason);
+
+public sealed record SellerRequestStoreSummaryDto(
+    Guid Id,
+    string Name);
+
+public sealed record SellerRequestDecisionDto(
+    int Id,
+    string Status,
+    Guid DecidedBy,
+    DateTime DecidedAt,
+    SellerRequestStoreSummaryDto? Store = null);

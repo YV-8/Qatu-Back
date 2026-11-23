@@ -71,6 +71,12 @@ public sealed class ODataOpenApiTests
         Assert.False(publicPath.GetProperty("get").TryGetProperty("security", out _));
         Assert.True(sellerPath.GetProperty("get").GetProperty("security")[0].TryGetProperty("SupabaseJwt", out _));
         Assert.True(paths.GetProperty("/api/v1/me").GetProperty("get").GetProperty("security")[0].TryGetProperty("SupabaseJwt", out _));
+        Assert.False(paths.TryGetProperty("/api/v1/orders/{orderId}/simulate-payment", out _));
+        var createOrder = paths.GetProperty("/api/v1/orders").GetProperty("post");
+        Assert.True(createOrder.GetProperty("security")[0].TryGetProperty("SupabaseJwt", out _));
+        Assert.Equal(new[] { "Buyer" },
+            createOrder.GetProperty("x-required-roles").EnumerateArray().Select(role => role.GetString()));
+        Assert.Contains("simulates payment without charging money", createOrder.GetProperty("description").GetString());
         Assert.Equal("bearer", document.RootElement.GetProperty("components").GetProperty("securitySchemes")
             .GetProperty("SupabaseJwt").GetProperty("scheme").GetString());
 

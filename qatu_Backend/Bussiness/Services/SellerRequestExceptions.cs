@@ -25,3 +25,13 @@ public sealed class SellerRequestConflictException : Exception
 
     public string Code { get; }
 }
+
+public sealed class SellerRequestNotFoundException : Exception
+{
+    public SellerRequestNotFoundException(string message)
+        : base(message)
+    {
+    }
+
+    public string Code => "SELLER_REQUEST_NOT_FOUND";
+}

@@ -446,11 +446,41 @@ Errors use the `{ "error": { "code", "message", "requestId" } }` envelope. The
 full role-endpoint matrix is published in the OpenAPI document (`/swagger` in
 Development) and exposed per operation through `x-required-roles`.
 
+## Simulated order payment
+
+`POST /api/v1/orders` accepts an `items` array of product IDs and quantities,
+creates a single order, and immediately simulates payment; this does **not**
+charge money. Each product must appear once. All product prices are in USD;
+the database migration verifies this without changing existing prices. Product
+names, unit prices and currency are saved on each order item.
+
+If stock is sufficient for every item, the response has status `paid` and all
+stock is reduced. Otherwise, it has status `cancelled` and no stock is reduced.
+Both outcomes return `201 Created` because an order was created. Reusing the
+same `Idempotency-Key` and the same products and quantities returns the
+existing order without another deduction, even if items are reordered.
+The previous single-product `productId`/`quantity` payload remains supported.
+
+Only the buyer can access their order; foreign orders return `404`. Only paid
+or completed orders qualify for product comments.
+
+Order creation, the stock update, and the final status occur in one transaction. See
+[`Orders.http`](qatu_Backend/Orders.http) for example requests.
+
 ## Tests
 
-The `qatu_Backend.UnitTests` project contains the unit tests (xUnit with the
-EF Core in-memory provider, so no database is needed to run them):
+The `qatu_Backend.UnitTests` project includes xUnit tests. Most use the EF Core
+in-memory provider:
 
 ```bash
 dotnet test
+```
+
+Payment concurrency tests require a **dedicated** PostgreSQL database named
+`qatu_test`. They create tables and test data and are skipped unless the
+connection string is supplied:
+
+```bash
+QATU_PAYMENT_TEST_CONNECTION='Host=localhost;Database=qatu_test;Username=...;Password=...' \
+  dotnet test --filter FullyQualifiedName~SimulatedPaymentPostgresTests
 ```

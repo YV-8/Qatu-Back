@@ -69,6 +69,7 @@ public sealed class ProductUpdatePersistenceTests
         var saved = await context.Products.Include(p => p.Images).Include(p => p.Categories)
             .SingleAsync(p => p.ProductId == 15);
         Assert.Equal(ProductStatus.Published, saved.Status);
+        Assert.Equal("USD", saved.Currency);
         Assert.Equal(4, Assert.Single(saved.Categories).CategoryId);
         Assert.Equal(new[] { "https://example.org/pan.jpg", "https://example.org/pan2.jpg" },
             saved.Images.OrderBy(i => i.DisplayOrder).Select(i => i.Url));

@@ -1,0 +1,265 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Http;
+using qatu_Backend.Bussiness.Dtos;
+using qatu_Backend.Bussiness.Services;
+using qatu_Backend.DataAccess.Repositories;
+using qatu_Backend.Domain.Entities;
+using qatu_Backend.Domain.Enums;
+using Xunit;
+
+namespace qatu_Backend.UnitTests.Bussiness;
+
+public sealed class OrderServiceTests
+{
+    [Fact]
+    public async Task CreateAsync_SnapshotsProductAndRetryReturnsOriginalOrder()
+    {
+        await using var context = CreateContext();
+        var (buyerId, product) = await SeedProductAsync(context);
+        var service = new OrderService(context);
+        var request = new CreateOrderRequestDto { ProductId = product.ProductId, Quantity = 2 };
+
+        var created = await service.CreateAsync(buyerId, "retry-key", request);
+
+        Assert.Equal("pending", created.Status);
+        Assert.Equal(57.5m, created.TotalAmount);
+        Assert.Equal("USD", created.Currency);
+        var createdItem = Assert.Single(created.Items);
+        Assert.Equal("Taza artesanal", createdItem.ProductName);
+        Assert.Equal(28.75m, createdItem.UnitPrice);
+        Assert.Equal("USD", createdItem.Currency);
+
+        var savedProduct = await context.Products.SingleAsync();
+        savedProduct.Name = "Nombre actualizado";
+        savedProduct.Price = 99m;
+        await context.SaveChangesAsync();
+
+        var retry = await service.CreateAsync(buyerId, "retry-key", request);
+
+        Assert.Equal(created.OrderId, retry.OrderId);
+        Assert.Equal(createdItem.ProductName, Assert.Single(retry.Items).ProductName);
+        Assert.Equal(createdItem.UnitPrice, Assert.Single(retry.Items).UnitPrice);
+        Assert.Equal(createdItem.Currency, Assert.Single(retry.Items).Currency);
+        Assert.Equal(1, await context.Orders.CountAsync());
+    }
+
+    [Fact]
+    public async Task CreateAsync_RejectsReusingKeyWithDifferentRequest()
+    {
+        await using var context = CreateContext();
+        var (buyerId, product) = await SeedProductAsync(context);
+        var service = new OrderService(context);
+
+        await service.CreateAsync(
+            buyerId,
+            "same-key",
+            new CreateOrderRequestDto { ProductId = product.ProductId, Quantity = 1 });
+
+        var exception = await Assert.ThrowsAsync<OrderException>(() => service.CreateAsync(
+            buyerId,
+            "same-key",
+            new CreateOrderRequestDto { ProductId = product.ProductId, Quantity = 3 }));
+
+        Assert.Equal(StatusCodes.Status409Conflict, exception.StatusCode);
+        Assert.Equal("IDEMPOTENCY_KEY_REUSED", exception.Code);
+        Assert.Equal(1, await context.Orders.CountAsync());
+    }
+
+    [Fact]
+    public async Task CreateAsync_RequiresIdempotencyKey()
+    {
+        await using var context = CreateContext();
+        var service = new OrderService(context);
+
+        var exception = await Assert.ThrowsAsync<OrderException>(() => service.CreateAsync(
+            Guid.NewGuid(),
+            " ",
+            new CreateOrderRequestDto { ProductId = 1, Quantity = 1 }));
+
+        Assert.Equal(StatusCodes.Status400BadRequest, exception.StatusCode);
+        Assert.Equal("IDEMPOTENCY_KEY_REQUIRED", exception.Code);
+    }
+
+    [Fact]
+    public async Task CreateAsync_MultipleProductsSnapshotsEachItemAndRetryIgnoresOrder()
+    {
+        await using var context = CreateContext();
+        var (buyerId, product) = await SeedProductAsync(context);
+        var second = new Product
+        {
+            Name = "Plato",
+            Price = 12m,
+            StockQuantity = 4,
+            SellerId = product.SellerId,
+            Status = ProductStatus.Published
+        };
+        context.Products.Add(second);
+        await context.SaveChangesAsync();
+        var firstItem = new CreateOrderItemRequestDto { ProductId = product.ProductId, Quantity = 2 };
+        var secondItem = new CreateOrderItemRequestDto { ProductId = second.ProductId, Quantity = 3 };
+        var service = new OrderService(context);
+
+        var created = await service.CreateAsync(buyerId, "cart", new CreateOrderRequestDto
+        {
+            Items = [firstItem, secondItem]
+        });
+        second.Name = "Plato actualizado";
+        second.Price = 20m;
+        await context.SaveChangesAsync();
+        var retry = await service.CreateAsync(buyerId, "cart", new CreateOrderRequestDto
+        {
+            Items = [secondItem, firstItem]
+        });
+
+        Assert.Equal(created.OrderId, retry.OrderId);
+        Assert.Equal("Plato", retry.Items.Single(item => item.ProductId == second.ProductId).ProductName);
+        Assert.Equal(12m, retry.Items.Single(item => item.ProductId == second.ProductId).UnitPrice);
+        Assert.Equal(93.5m, created.TotalAmount);
+        Assert.Equal("USD", created.Currency);
+        Assert.Equal(2, created.Items.Count);
+        Assert.Collection(created.Items,
+            item =>
+            {
+                Assert.Equal("Taza artesanal", item.ProductName);
+                Assert.Equal(28.75m, item.UnitPrice);
+                Assert.Equal(2, item.Quantity);
+                Assert.Equal("USD", item.Currency);
+            },
+            item =>
+            {
+                Assert.Equal("Plato", item.ProductName);
+                Assert.Equal(12m, item.UnitPrice);
+                Assert.Equal(3, item.Quantity);
+                Assert.Equal("USD", item.Currency);
+            });
+
+        var exception = await Assert.ThrowsAsync<OrderException>(() => service.CreateAsync(
+            buyerId, "cart", new CreateOrderRequestDto { Items = [firstItem] }));
+        Assert.Equal("IDEMPOTENCY_KEY_REUSED", exception.Code);
+        Assert.Equal(StatusCodes.Status409Conflict, exception.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateAsync_RejectsEmptyInvalidOrDuplicateItems()
+    {
+        await using var context = CreateContext();
+        var service = new OrderService(context);
+        var item = new CreateOrderItemRequestDto { ProductId = 1, Quantity = 1 };
+        CreateOrderRequestDto[] requests =
+        [
+            new() { Items = [] },
+            new() { Items = [null] },
+            new() { Items = [new CreateOrderItemRequestDto { ProductId = 1, Quantity = 0 }] },
+            new() { Items = [item, item] },
+            new() { Items = [item], ProductId = 1, Quantity = 1 }
+        ];
+
+        foreach (var request in requests)
+        {
+            var exception = await Assert.ThrowsAsync<OrderException>(() =>
+                service.CreateAsync(Guid.NewGuid(), "invalid", request));
+            Assert.Equal(StatusCodes.Status400BadRequest, exception.StatusCode);
+        }
+
+        Assert.Empty(context.Orders);
+    }
+
+    [Fact]
+    public async Task CreateAsync_RejectsMissingProductsAndNonUsdPrices()
+    {
+        await using var context = CreateContext();
+        var (buyerId, product) = await SeedProductAsync(context);
+        var service = new OrderService(context);
+        var missing = await Assert.ThrowsAsync<OrderException>(() =>
+            service.CreateAsync(buyerId, "missing", new CreateOrderRequestDto
+            {
+                Items =
+                [
+                    new CreateOrderItemRequestDto { ProductId = product.ProductId, Quantity = 1 },
+                    new CreateOrderItemRequestDto { ProductId = 99999, Quantity = 1 }
+                ]
+            }));
+        Assert.Equal("PRODUCT_NOT_FOUND", missing.Code);
+
+        var trackedProduct = await context.Products.SingleAsync();
+        trackedProduct.Currency = "EUR";
+        await context.SaveChangesAsync();
+        var nonUsd = await Assert.ThrowsAsync<OrderException>(() =>
+            service.CreateAsync(buyerId, "currency", new CreateOrderRequestDto
+            {
+                Items = [new CreateOrderItemRequestDto { ProductId = product.ProductId, Quantity = 1 }]
+            }));
+        Assert.Equal("UNSUPPORTED_CURRENCY", nonUsd.Code);
+        Assert.Empty(context.Orders);
+    }
+
+    [Fact]
+    public async Task CreateAsync_RejectsTotalOutsideDatabasePrecision()
+    {
+        await using var context = CreateContext();
+        var (buyerId, product) = await SeedProductAsync(context);
+        var trackedProduct = await context.Products.SingleAsync();
+        trackedProduct.Price = 2000m;
+        await context.SaveChangesAsync();
+
+        var exception = await Assert.ThrowsAsync<OrderException>(() =>
+            new OrderService(context).CreateAsync(buyerId, "large", new CreateOrderRequestDto
+            {
+                Items = [new CreateOrderItemRequestDto { ProductId = product.ProductId, Quantity = int.MaxValue }]
+            }));
+
+        Assert.Equal("ORDER_TOTAL_TOO_LARGE", exception.Code);
+        Assert.Empty(context.Orders);
+    }
+
+    private static ApplicationDbContext CreateContext()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        return new ApplicationDbContext(options);
+    }
+
+    private static async Task<(Guid BuyerId, Product Product)> SeedProductAsync(
+        ApplicationDbContext context)
+    {
+        var buyer = new User
+        {
+            UserId = Guid.NewGuid(),
+            ExternalIdentityId = Guid.NewGuid().ToString(),
+            DisplayName = "Buyer"
+        };
+        var sellerUser = new User
+        {
+            UserId = Guid.NewGuid(),
+            ExternalIdentityId = Guid.NewGuid().ToString(),
+            DisplayName = "Seller"
+        };
+        var seller = new SellerProfile
+        {
+            SellerId = Guid.NewGuid(),
+            UserId = sellerUser.UserId,
+            User = sellerUser,
+            Status = SellerStatus.Approved,
+            Title = "Tienda",
+            PhoneNumber = "123456789"
+        };
+        var product = new Product
+        {
+            Name = "Taza artesanal",
+            Price = 28.75m,
+            StockQuantity = 4,
+            SellerId = seller.SellerId,
+            Seller = seller,
+            Status = ProductStatus.Published
+        };
+
+        context.Users.AddRange(buyer, sellerUser);
+        context.SellerProfiles.Add(seller);
+        context.Products.Add(product);
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+
+        return (buyer.UserId, product);
+    }
+}

@@ -71,5 +71,8 @@ public sealed class CurrentUserService(ApplicationDbContext db) : ICurrentUserSe
                     {
                         Name = network.Name.ToString(),
                         Url = network.Url
-                    }).ToList());
+                    }).ToList(),
+                new RatingSummaryDto(
+                    sellerProfile.RatingCount == 0 ? null : sellerProfile.RatingAverage,
+                    sellerProfile.RatingCount));
 }

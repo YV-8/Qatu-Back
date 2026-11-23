@@ -81,7 +81,8 @@ public sealed record SellerStoreDto(
     string PhoneNumber,
     string? Description,
     string Status,
-    IReadOnlyCollection<SellerSocialNetworkDto> SocialNetworks);
+    IReadOnlyCollection<SellerSocialNetworkDto> SocialNetworks,
+    RatingSummaryDto? Rating = null);
 
 public sealed class PaginationMetaDto
 {
