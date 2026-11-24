@@ -69,12 +69,16 @@ coverage-job:
           exit
         }
       ' "$COVERAGE_FILE"
+    - dotnet tool install -g dotnet-reportgenerator-globaltool
+    - export PATH="$PATH:/root/.dotnet/tools"
+    - reportgenerator -reports:"./TestResults/**/coverage.cobertura.xml" -targetdir:"./coveragereport" -reporttypes:"HtmlInline_AzurePipelines"
   coverage: '/Total Line Coverage:\s*(\d+(?:\.\d+)?)%/'
   artifacts:
     when: always
     expire_in: 7 days
     paths:
       - TestResults/
+      - coveragereport/
     reports:
       coverage_report:
         coverage_format: cobertura
