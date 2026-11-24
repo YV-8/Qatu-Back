@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using qatu_Backend.Api.Security;
 using qatu_Backend.Bussiness.Dtos;
@@ -12,6 +13,7 @@ namespace qatu_Backend.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/seller-requests")]
+[EnableRateLimiting(RateLimitPolicyNames.SellerRequests)]
 public sealed class SellerRequestsController : ControllerBase
 {
     private readonly ApplicationDbContext _db;
@@ -65,6 +67,7 @@ public sealed class SellerRequestsController : ControllerBase
     [AuthorizeRoles(AppRole.Admin)]
     [ProducesResponseType(typeof(SellerRequestPageDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(AuthErrorEnvelope), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> List(
         [FromQuery] string? status,
         [FromQuery] int page = 1,
@@ -150,6 +153,7 @@ public sealed class SellerRequestsController : ControllerBase
     [ProducesResponseType(typeof(SellerRequestDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(AuthErrorEnvelope), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> Create(
         CreateSellerRequestDto request,
         CancellationToken cancellationToken)

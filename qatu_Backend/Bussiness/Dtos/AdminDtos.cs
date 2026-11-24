@@ -49,6 +49,13 @@ public sealed class DashboardStatsDto
     public int Clients { get; init; }
 }
 
+public sealed class AdminUserMetricsDto
+{
+    public int ActiveSellers { get; init; }
+    public int RegisteredUsers { get; init; }
+    public int BuyersWithOrders { get; init; }
+}
+
 public sealed record RejectSellerRequestDto(string? Reason);
 
 public sealed record SellerRequestStoreSummaryDto(

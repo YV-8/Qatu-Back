@@ -19,6 +19,30 @@ public sealed class LoginResponseDto
     public required UserDto User { get; init; }
 }
 
+public sealed class RegisterRequestDto
+{
+    [Required]
+    [EmailAddress]
+    public string Email { get; init; } = string.Empty;
+
+    [Required]
+    public string Password { get; init; } = string.Empty;
+
+    [StringLength(100)]
+    public string? Name { get; init; }
+}
+
+public sealed class RegisterResponseDto
+{
+    public required bool RequiresEmailConfirmation { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Token { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public UserDto? User { get; init; }
+}
+
 public sealed class UserDto
 {
     public Guid Id { get; init; }

@@ -205,17 +205,12 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseNpgsql(connectionString));
 
-var allowedOrigins = builder.Configuration
-    .GetSection("Cors:AllowedOrigins")
-    .Get<string[]>() ?? Array.Empty<string>();
-
-builder.Services.AddCors(options =>
-    options.AddPolicy("Frontend", policy => policy
-        .WithOrigins(allowedOrigins)
-        .AllowAnyHeader()
-        .AllowAnyMethod()));
+builder.Services.AddQatuCors(builder.Configuration);
+builder.Services.AddQatuRateLimiting(builder.Configuration);
 
 var app = builder.Build();
+
+app.UseQatuSecurityHeaders();
 
 app.UseExceptionHandler(errorApp =>
 {
@@ -271,7 +266,7 @@ if (app.Environment.IsDevelopment())
     await DatabaseSeeder.SeedAsync(dbContext);
 }
 
-app.UseCors("Frontend");
+app.UseCors(CorsSetup.FrontendPolicy);
 
 if (!app.Environment.IsDevelopment())
 {
@@ -280,9 +275,11 @@ if (!app.Environment.IsDevelopment())
 
 app.UseAuthentication();
 
-app.UseAuthorization();
-
+// Rate limits partition per authenticated user (or IP when anonymous), so they
+// must run after authentication has resolved the principal.
 app.UseRateLimiter();
+
+app.UseAuthorization();
 
 app.MapControllers();
 app.MapHub<ProductUpdatesHub>("/hubs/products");
