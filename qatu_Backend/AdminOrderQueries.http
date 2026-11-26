@@ -1,0 +1,10 @@
+@baseUrl = http://localhost:5217
+@token = replace-with-admin-token
+
+### Complete order history
+GET {{baseUrl}}/api/v1/admin/metrics/orders
+Authorization: Bearer {{token}}
+
+### Filter, order and paginate the history
+GET {{baseUrl}}/api/v1/admin/metrics/orders?$filter=TotalAmount%20gt%2010&$orderby=OrderId%20desc&$top=20&$skip=0&$count=true
+Authorization: Bearer {{token}}

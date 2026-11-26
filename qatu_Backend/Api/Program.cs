@@ -173,6 +173,8 @@ builder.Services.AddScoped<IProductCommentService, ProductCommentService>();
 builder.Services.AddScoped<IProductStockNotifier, SignalRProductStockNotifier>();
 builder.Services.AddSignalR();
 builder.Services.AddScoped<IOrderService, OrderService>();
+builder.Services.AddScoped<IOrderHistoryRepository, OrderHistoryRepository>();
+builder.Services.AddScoped<IAdminOrderHistoryService, AdminOrderHistoryService>();
 
 builder.Services.AddRateLimiter(options =>
 {
