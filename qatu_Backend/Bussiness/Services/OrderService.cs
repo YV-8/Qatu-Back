@@ -163,12 +163,14 @@ public sealed class OrderService : IOrderService
         CreateOrderRequestDto request,
         CancellationToken cancellationToken = default)
     {
+        var stockUpdates = new List<(int ProductId, int StockQuantity, ProductStatus Status)>();
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
         var created = await CreateAsync(buyerId, idempotencyKey, request, cancellationToken);
         var order = await ProcessPaymentAsync(
-            created.OrderId, buyerId, returnCompleted: true, cancellationToken)
+            created.OrderId, buyerId, returnCompleted: true, stockUpdates, cancellationToken)
             ?? throw new InvalidOperationException($"Created order {created.OrderId} could not be found.");
         await transaction.CommitAsync(cancellationToken);
+        await NotifyStockUpdatesAsync(stockUpdates, cancellationToken);
         return order;
     }
 
@@ -192,10 +194,12 @@ public sealed class OrderService : IOrderService
         Guid buyerId,
         CancellationToken cancellationToken = default)
     {
+        var stockUpdates = new List<(int ProductId, int StockQuantity, ProductStatus Status)>();
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
         var order = await ProcessPaymentAsync(
-            orderId, buyerId, returnCompleted: false, cancellationToken);
+            orderId, buyerId, returnCompleted: false, stockUpdates, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        await NotifyStockUpdatesAsync(stockUpdates, cancellationToken);
         return order;
     }
 
@@ -203,6 +207,7 @@ public sealed class OrderService : IOrderService
         int orderId,
         Guid buyerId,
         bool returnCompleted,
+        ICollection<(int ProductId, int StockQuantity, ProductStatus Status)> stockUpdates,
         CancellationToken cancellationToken)
     {
         var orders = await _db.Orders
@@ -280,8 +285,9 @@ public sealed class OrderService : IOrderService
             foreach (var item in quantities)
             {
                 var quantity = checked((int)item.Quantity);
-                await _db.Products
-                    .Where(product => product.ProductId == item.ProductId)
+                var affectedRows = await _db.Products
+                    .Where(product => product.ProductId == item.ProductId
+                        && product.StockQuantity >= quantity)
                     .ExecuteUpdateAsync(
                         setters => setters
                             .SetProperty(
@@ -294,22 +300,22 @@ public sealed class OrderService : IOrderService
                                     : product.Status),
                         cancellationToken);
 
+                if (affectedRows != 1)
+                {
+                    throw new OrderException(
+                        StatusCodes.Status409Conflict,
+                        "INSUFFICIENT_STOCK",
+                        "There is not enough stock to complete the purchase.");
+                }
+
                 if (_stockNotifier is not null)
                 {
                     var latest = await _db.Products
                         .AsNoTracking()
                         .Where(p => p.ProductId == item.ProductId)
                         .Select(p => new { p.StockQuantity, p.Status })
-                        .FirstOrDefaultAsync(cancellationToken);
-
-                    if (latest is not null)
-                    {
-                        await _stockNotifier.NotifyStockUpdatedAsync(
-                            item.ProductId,
-                            latest.StockQuantity,
-                            latest.Status,
-                            cancellationToken);
-                    }
+                        .SingleAsync(cancellationToken);
+                    stockUpdates.Add((item.ProductId, latest.StockQuantity, latest.Status));
                 }
             }
         }
@@ -326,6 +332,22 @@ public sealed class OrderService : IOrderService
         order.Status = status;
         order.UpdatedAt = now;
         return ToResponse(order);
+    }
+
+    private async Task NotifyStockUpdatesAsync(
+        IEnumerable<(int ProductId, int StockQuantity, ProductStatus Status)> stockUpdates,
+        CancellationToken cancellationToken)
+    {
+        if (_stockNotifier is null)
+        {
+            return;
+        }
+
+        foreach (var update in stockUpdates)
+        {
+            await _stockNotifier.NotifyStockUpdatedAsync(
+                update.ProductId, update.StockQuantity, update.Status, cancellationToken);
+        }
     }
 
     private Task<Order?> FindByIdempotencyKeyAsync(
