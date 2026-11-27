@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -28,17 +29,23 @@ public sealed class ProductCommentsController : ControllerBase
     [HttpGet]
     [AllowAnonymous]
     [EndpointSummary("List comments and ratings for a published product")]
-    [EndpointDescription("Returns all saved plain-text comments and ratings for a published product, ordered from newest to oldest.")]
-    [ProducesResponseType(typeof(IReadOnlyList<ProductCommentResponseDto>), StatusCodes.Status200OK)]
+    [EndpointDescription("Returns a public page of non-empty comments and ratings for a published product, newest first. Page starts at 1; limit defaults to 20 and cannot exceed 100.")]
+    [ProducesResponseType(typeof(ProductCommentsPageResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> List(
         [FromRoute] int productId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery, Range(1, int.MaxValue)] int page = 1,
+        [FromQuery, Range(1, 100)] int limit = 20)
     {
         try
         {
             var comments = await _commentService.GetByProductAsync(
                 productId,
+                page,
+                limit,
                 cancellationToken);
             return Ok(comments);
         }
