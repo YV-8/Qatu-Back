@@ -55,6 +55,7 @@ public sealed class ProductService : IProductService
         return baseQuery.Select(product => new ProductListItemDto
         {
             ProductId = product.ProductId,
+            SellerId = product.SellerId,
             Name = product.Name,
             Description = product.Description,
             Price = product.Price,
