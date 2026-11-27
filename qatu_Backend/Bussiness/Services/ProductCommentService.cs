@@ -34,10 +34,20 @@ public sealed partial class ProductCommentService : IProductCommentService
         _db = db;
     }
 
-    public async Task<IReadOnlyList<ProductCommentResponseDto>> GetByProductAsync(
+    public async Task<ProductCommentsPageResponseDto> GetByProductAsync(
         int productId,
+        int page = 1,
+        int limit = 20,
         CancellationToken cancellationToken = default)
     {
+        if (page < 1 || limit is < 1 or > 100)
+        {
+            throw new ProductCommentException(
+                400,
+                "INVALID_PAGINATION",
+                "Page must be at least 1 and limit must be between 1 and 100.");
+        }
+
         var product = await _db.Products
             .FirstOrDefaultAsync(
                 p => p.ProductId == productId && p.Status == ProductStatus.Published,
@@ -51,11 +61,22 @@ public sealed partial class ProductCommentService : IProductCommentService
                 $"Published product {productId} was not found.");
         }
 
-        var rows = await _db.ProductRatings
+        var query = _db.ProductRatings
             .AsNoTracking()
-            .Where(pr => pr.ProductId == productId && pr.Comment != null && pr.Comment != "")
+            .Where(pr => pr.ProductId == productId && !string.IsNullOrWhiteSpace(pr.Comment));
+
+        var total = await query.CountAsync(cancellationToken);
+        var offset = ((long)page - 1) * limit;
+        if (offset >= total)
+        {
+            return new ProductCommentsPageResponseDto([], page, limit, total);
+        }
+
+        var rows = await query
             .OrderByDescending(pr => pr.CreatedAt)
             .ThenByDescending(pr => pr.ProductRatingId)
+            .Skip((int)offset)
+            .Take(limit)
             .Select(pr => new
             {
                 pr.ProductRatingId,
@@ -68,7 +89,7 @@ public sealed partial class ProductCommentService : IProductCommentService
             })
             .ToListAsync(cancellationToken);
 
-        return rows
+        var data = rows
             .Select(r => new ProductCommentResponseDto(
                 r.ProductRatingId,
                 r.ProductId,
@@ -77,6 +98,8 @@ public sealed partial class ProductCommentService : IProductCommentService
                 r.Rating,
                 r.CreatedAt))
             .ToList();
+
+        return new ProductCommentsPageResponseDto(data, page, limit, total);
     }
 
     public async Task<ProductCommentResponseDto> CreateAsync(
