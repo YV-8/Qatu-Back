@@ -215,7 +215,7 @@ public sealed class ProductCommentServiceTests
     }
 
     [Fact]
-    public async Task GetByProductAsync_PublishedProduct_ReturnsOnlyNonEmptyCommentsNewestFirst()
+    public async Task GetByProductAsync_PublishedProduct_ReturnsOnlyNonEmptyComments()
     {
         await using var db = CreateDatabase();
         var (buyer, _, product) = await SeedPurchaseAsync(db, ProductStatus.Published);
@@ -249,7 +249,7 @@ public sealed class ProductCommentServiceTests
 
         var results = await new ProductCommentService(db).GetByProductAsync(product.ProductId);
 
-        var item = Assert.Single(results);
+        var item = Assert.Single(results.Data);
         Assert.Equal(secondBuyer.UserId, item.Author.Id);
         Assert.Equal("Comprador 2", item.Author.Name);
         Assert.Equal("Muy buen producto", item.Body);
@@ -267,6 +267,121 @@ public sealed class ProductCommentServiceTests
 
         Assert.Equal(404, ex.StatusCode);
         Assert.Equal("PRODUCT_NOT_FOUND", ex.Code);
+    }
+
+    [Fact]
+    public async Task GetByProductAsync_PagesNewestFirst_WithStableOrderAndFilteredTotal()
+    {
+        // Arrange
+        await using var db = CreateDatabase();
+        var (buyer, _, product) = await SeedPurchaseAsync(db, ProductStatus.Published);
+        var start = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        db.ProductRatings.AddRange(
+            new ProductRating { ProductRatingId = 30, ProductId = product.ProductId, UserId = buyer.UserId,
+                Rating = 5, Comment = "Newest", CreatedAt = start.AddDays(1) },
+            new ProductRating { ProductRatingId = 20, ProductId = product.ProductId, UserId = buyer.UserId,
+                Rating = 4, Comment = "Same time, higher ID", CreatedAt = start },
+            new ProductRating { ProductRatingId = 10, ProductId = product.ProductId, UserId = buyer.UserId,
+                Rating = 3, Comment = "Oldest", CreatedAt = start },
+            new ProductRating { ProductRatingId = 40, ProductId = product.ProductId, UserId = buyer.UserId,
+                Rating = 5, Comment = null, CreatedAt = start },
+            new ProductRating { ProductRatingId = 50, ProductId = product.ProductId, UserId = buyer.UserId,
+                Rating = 5, Comment = "", CreatedAt = start },
+            new ProductRating { ProductRatingId = 60, ProductId = product.ProductId, UserId = buyer.UserId,
+                Rating = 5, Comment = "   ", CreatedAt = start });
+        var (_, _, otherProduct) = await SeedPurchaseAsync(db, ProductStatus.Published);
+        db.ProductRatings.Add(new ProductRating { ProductId = otherProduct.ProductId, UserId = buyer.UserId,
+            Rating = 5, Comment = "Other product", CreatedAt = start });
+        await db.SaveChangesAsync();
+        var service = new ProductCommentService(db);
+
+        // Act
+        var first = await service.GetByProductAsync(product.ProductId, page: 1, limit: 2);
+        var second = await service.GetByProductAsync(product.ProductId, page: 2, limit: 2);
+        var beyond = await service.GetByProductAsync(product.ProductId, page: int.MaxValue, limit: 100);
+
+        // Assert
+        Assert.Equal(new[] { 30, 20 }, first.Data.Select(comment => comment.Id));
+        Assert.Equal(10, Assert.Single(second.Data).Id);
+        Assert.Equal(1, first.Page);
+        Assert.Equal(2, second.Page);
+        Assert.Equal(2, first.Limit);
+        Assert.Equal(2, second.Limit);
+        Assert.Equal(3, first.Total);
+        Assert.Equal(3, second.Total);
+        Assert.Empty(beyond.Data);
+        Assert.Equal(3, beyond.Total);
+    }
+
+    [Fact]
+    public async Task GetByProductAsync_DefaultsToTwenty_AndExcludesPhysicallyDeletedRows()
+    {
+        // Arrange
+        await using var db = CreateDatabase();
+        var (buyer, _, product) = await SeedPurchaseAsync(db, ProductStatus.Published);
+        var start = DateTime.UtcNow;
+        var ratings = Enumerable.Range(1, 22).Select(index => new ProductRating
+        {
+            ProductId = product.ProductId,
+            UserId = buyer.UserId,
+            Rating = 5,
+            Comment = $"Comment {index}",
+            CreatedAt = start.AddMinutes(index)
+        }).ToList();
+        db.ProductRatings.AddRange(ratings);
+        await db.SaveChangesAsync();
+        db.ProductRatings.Remove(ratings[0]);
+        await db.SaveChangesAsync();
+
+        // Act
+        var result = await new ProductCommentService(db).GetByProductAsync(product.ProductId);
+
+        // Assert
+        Assert.Equal(1, result.Page);
+        Assert.Equal(20, result.Limit);
+        Assert.Equal(21, result.Total);
+        Assert.Equal(20, result.Data.Count);
+        Assert.Equal("Comment 22", result.Data[0].Body);
+        Assert.Equal("Comment 3", result.Data[^1].Body);
+        Assert.DoesNotContain(result.Data, comment => comment.Id == ratings[0].ProductRatingId);
+    }
+
+    [Fact]
+    public async Task GetByProductAsync_NoComments_ReturnsEmptyPage()
+    {
+        // Arrange
+        await using var db = CreateDatabase();
+        var (_, _, product) = await SeedPurchaseAsync(db, ProductStatus.Published);
+
+        // Act
+        var result = await new ProductCommentService(db).GetByProductAsync(product.ProductId);
+
+        // Assert
+        Assert.Empty(result.Data);
+        Assert.Equal(0, result.Total);
+        Assert.Equal(1, result.Page);
+        Assert.Equal(20, result.Limit);
+    }
+
+    [Theory]
+    [InlineData(0, 20)]
+    [InlineData(-1, 20)]
+    [InlineData(1, 0)]
+    [InlineData(1, -1)]
+    [InlineData(1, 101)]
+    public async Task GetByProductAsync_InvalidPagination_Throws400(int page, int limit)
+    {
+        // Arrange
+        await using var db = CreateDatabase();
+        var service = new ProductCommentService(db);
+
+        // Act
+        var error = await Assert.ThrowsAsync<ProductCommentException>(() =>
+            service.GetByProductAsync(1, page, limit));
+
+        // Assert
+        Assert.Equal(400, error.StatusCode);
+        Assert.Equal("INVALID_PAGINATION", error.Code);
     }
 
     private static ApplicationDbContext CreateDatabase()
