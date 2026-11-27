@@ -164,6 +164,8 @@ builder.Services.AddSingleton<
 
 builder.Services.AddScoped<IProductRepository, ProductRepository>();
 builder.Services.AddScoped<IProductService, ProductService>();
+builder.Services.AddScoped<IPublicSellerRepository, PublicSellerRepository>();
+builder.Services.AddScoped<IPublicSellerService, PublicSellerService>();
 builder.Services.AddScoped<ISellerDashboardService, SellerDashboardService>();
 builder.Services.AddScoped<ISellerRequestService, SellerRequestService>();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
