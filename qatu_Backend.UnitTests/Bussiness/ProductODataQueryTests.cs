@@ -16,6 +16,30 @@ namespace qatu_Backend.UnitTests.Bussiness;
 public sealed class ProductODataQueryTests
 {
     [Fact]
+    public void PublicSellerFilter_ReturnsOnlyPublishedProductsOfApprovedSeller()
+    {
+        using var context = CreateContext();
+        var seller = NewSeller(SellerStatus.Approved);
+        var otherSeller = NewSeller(SellerStatus.Approved);
+        var suspendedSeller = NewSeller(SellerStatus.Suspended);
+        AddSellerProduct(context, seller, 1, "Published", 20, ProductStatus.Published);
+        AddSellerProduct(context, seller, 2, "Draft", 10, ProductStatus.Draft);
+        AddSellerProduct(context, otherSeller, 3, "Other", 5, ProductStatus.Published);
+        AddSellerProduct(context, suspendedSeller, 4, "Suspended", 5, ProductStatus.Published);
+        context.SaveChanges();
+
+        var service = new ProductService(new ProductRepository(context), new UnusedSellerProvider());
+        var result = ApplyQuery(service.GetPublishedProducts(),
+            $"?$filter=SellerId%20eq%20{seller.SellerId}&$orderby=Price%20desc&$top=10&$skip=0&$count=true");
+
+        var product = Assert.Single(result);
+        Assert.Equal(1, product.ProductId);
+        Assert.Equal(seller.SellerId, product.SellerId);
+        Assert.Empty(ApplyQuery(service.GetPublishedProducts(),
+            $"?$filter=SellerId%20eq%20{suspendedSeller.SellerId}"));
+    }
+
+    [Fact]
     public void FilterOrderAndPagination_ApplyToAllVisibleProducts()
     {
         using var context = CreateContext();
