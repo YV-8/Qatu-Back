@@ -45,3 +45,12 @@ public sealed record OrderResponseDto(
     string Currency,
     IReadOnlyList<OrderItemResponseDto> Items,
     DateTimeOffset CreatedAt);
+
+/// <summary>Purchase failure, including current stock when availability prevents checkout.</summary>
+public sealed record OrderErrorDto(
+    string Code,
+    string Message,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? ProductId = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? AvailableQuantity = null);

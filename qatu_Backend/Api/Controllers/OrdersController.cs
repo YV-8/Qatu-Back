@@ -23,14 +23,14 @@ public sealed class OrdersController : ControllerBase
 
     [HttpPost]
     [EndpointSummary("Create an order and simulate payment")]
-    [EndpointDescription("Creates an order for a list of products at their current USD prices and simulates payment without charging money. Returns paid and deducts stock when all items are available, or cancelled without deducting stock. Requires an Idempotency-Key for safe retries.")]
+    [EndpointDescription("Creates an order for a list of products at their current USD prices and simulates payment without charging money. Returns paid and deducts stock when all items are available, or rejects insufficient stock with 409 and the available quantity without creating an order. Revalidates publication and prevents buying your own products. Requires an Idempotency-Key for safe retries.")]
     [ProducesResponseType(typeof(OrderResponseDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(OrderErrorDto), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Create(
         [FromHeader(Name = "Idempotency-Key")] string idempotencyKey,
         [FromBody] CreateOrderRequestDto request,
@@ -61,7 +61,7 @@ public sealed class OrdersController : ControllerBase
         {
             return StatusCode(
                 exception.StatusCode,
-                new ApiErrorDto(exception.Code, exception.Message));
+                new OrderErrorDto(exception.Code, exception.Message, exception.ProductId, exception.AvailableQuantity));
         }
     }
 
