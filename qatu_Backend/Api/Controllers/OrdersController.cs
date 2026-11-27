@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 using qatu_Backend.Api.Security;
 using qatu_Backend.Bussiness.Dtos;
@@ -63,6 +64,31 @@ public sealed class OrdersController : ControllerBase
                 exception.StatusCode,
                 new ApiErrorDto(exception.Code, exception.Message));
         }
+    }
+
+    [HttpGet]
+    [EndpointSummary("Get my order history")]
+    [EndpointDescription("Returns only the authenticated buyer's orders, newest first. Uses the product names and prices saved at purchase time. Page starts at 1; pageSize defaults to 10 and cannot exceed 100.")]
+    [ProducesResponseType(typeof(BuyerOrderHistoryResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetHistory(
+        CancellationToken cancellationToken,
+        [FromQuery, Range(1, int.MaxValue)] int page = 1,
+        [FromQuery, Range(1, 100)] int pageSize = 10)
+    {
+        var resolution = await _callerResolver.ResolveAsync(cancellationToken);
+        if (resolution.Denial is not null)
+        {
+            return StatusCode(
+                resolution.Denial.StatusCode,
+                new ApiErrorDto(resolution.Denial.Code, resolution.Denial.Message));
+        }
+
+        var history = await _orderService.GetHistoryAsync(
+            resolution.Caller!.UserId, page, pageSize, cancellationToken);
+        return Ok(history);
     }
 
     [HttpGet("{orderId:int}")]

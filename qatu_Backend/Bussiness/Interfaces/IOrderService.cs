@@ -4,6 +4,12 @@ namespace qatu_Backend.Bussiness.Interfaces;
 
 public interface IOrderService
 {
+    Task<BuyerOrderHistoryResponseDto> GetHistoryAsync(
+        Guid buyerId,
+        int page = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default);
+
     Task<OrderResponseDto> CreateAsync(
         Guid buyerId,
         string? idempotencyKey,

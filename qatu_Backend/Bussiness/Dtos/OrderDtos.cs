@@ -45,3 +45,10 @@ public sealed record OrderResponseDto(
     string Currency,
     IReadOnlyList<OrderItemResponseDto> Items,
     DateTimeOffset CreatedAt);
+
+/// <summary>A page of the authenticated buyer's orders, newest first.</summary>
+public sealed record BuyerOrderHistoryResponseDto(
+    IReadOnlyList<OrderResponseDto> Items,
+    int Page,
+    int PageSize,
+    int TotalCount);
