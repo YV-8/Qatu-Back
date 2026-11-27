@@ -30,6 +30,59 @@ namespace qatu_Backend.UnitTests.Security;
 public sealed class AuthorizationPipelineTests
 {
     [Fact]
+    public async Task OrderHistory_WithBuyerToken_ReturnsOnlyOwnOrders()
+    {
+        await using var database = await CallerTestData.CreateDatabaseAsync();
+        var buyerId = database.Users.Single(user => user.ExternalIdentityId == CallerTestData.BuyerSubject).UserId;
+        var now = DateTime.UtcNow;
+        database.Orders.AddRange(
+            new qatu_Backend.Domain.Entities.Order { OrderId = 1, BuyerId = buyerId, CreatedAt = now.AddDays(-1) },
+            new qatu_Backend.Domain.Entities.Order { OrderId = 2, BuyerId = buyerId, CreatedAt = now },
+            new qatu_Backend.Domain.Entities.Order { OrderId = 3, BuyerId = Guid.NewGuid(), CreatedAt = now.AddDays(1) });
+        await database.SaveChangesAsync();
+        await using var app = await StartAppAsync(database);
+        using var client = app.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Sub", CallerTestData.BuyerSubject);
+
+        using var response = await client.GetAsync("/api/v1/orders?page=1&pageSize=1");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var history = await response.Content.ReadFromJsonAsync<BuyerOrderHistoryResponseDto>();
+        Assert.NotNull(history);
+        Assert.Equal(2, history!.TotalCount);
+        Assert.Equal(2, Assert.Single(history.Items).OrderId);
+        Assert.Equal(1, history.PageSize);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/orders?page=0")]
+    [InlineData("/api/v1/orders?pageSize=101")]
+    [InlineData("/api/v1/orders?pageSize=0")]
+    public async Task OrderHistory_WithInvalidPagination_Returns400(string url)
+    {
+        await using var database = await CallerTestData.CreateDatabaseAsync();
+        await using var app = await StartAppAsync(database);
+        using var client = app.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Sub", CallerTestData.BuyerSubject);
+
+        using var response = await client.GetAsync(url);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task OrderHistory_WithoutToken_Returns401()
+    {
+        await using var database = await CallerTestData.CreateDatabaseAsync();
+        await using var app = await StartAppAsync(database);
+        using var client = app.CreateClient();
+
+        using var response = await client.GetAsync("/api/v1/orders");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
     public async Task SecureEndpoint_WithoutToken_Returns401()
     {
         await using var database = await CallerTestData.CreateDatabaseAsync();
