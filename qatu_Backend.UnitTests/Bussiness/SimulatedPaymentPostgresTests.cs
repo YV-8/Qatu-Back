@@ -99,26 +99,31 @@ public sealed class SimulatedPaymentPostgresTests(PaymentPostgresFixture fixture
     }
 
     [PaymentPostgresFact]
-    public async Task Payment_InsufficientStockCancelsWithoutDeductingAndRetryStaysCancelled()
+    public async Task Payment_InsufficientStockRejectsWithoutDeductingAndCanRetryAfterRestock()
     {
+        // Arrange
         var (buyerId, productId, orderId) = await CreateOrderAsync(stock: 4, quantity: 3);
         await using var db = fixture.CreateContext();
         await db.Products.Where(product => product.ProductId == productId)
             .ExecuteUpdateAsync(setters => setters.SetProperty(product => product.StockQuantity, 2));
         var service = new OrderService(db);
 
-        var result = await service.PaymentAsync(orderId, buyerId);
-        Assert.NotNull(result);
-        Assert.Equal("cancelled", result.Status);
+        // Act
+        var error = await Assert.ThrowsAsync<OrderException>(() => service.PaymentAsync(orderId, buyerId));
+
+        // Assert
+        Assert.Equal(409, error.StatusCode);
+        Assert.Equal("INSUFFICIENT_STOCK", error.Code);
+        Assert.Equal(2, error.AvailableQuantity);
+        Assert.Equal(productId, error.ProductId);
         Assert.Equal(2, await StockAsync(db, productId));
+        Assert.Equal(OrderStatus.Pending, await StatusAsync(db, orderId));
 
         await db.Products.Where(product => product.ProductId == productId)
             .ExecuteUpdateAsync(setters => setters.SetProperty(product => product.StockQuantity, 5));
         var retry = await service.PaymentAsync(orderId, buyerId);
-        Assert.NotNull(retry);
-        Assert.Equal("cancelled", retry.Status);
-        Assert.Equal(5, await StockAsync(db, productId));
-        Assert.Equal(OrderStatus.Cancelled, await StatusAsync(db, orderId));
+        Assert.Equal("paid", retry!.Status);
+        Assert.Equal(2, await StockAsync(db, productId));
     }
 
     [PaymentPostgresFact]
@@ -149,11 +154,11 @@ public sealed class SimulatedPaymentPostgresTests(PaymentPostgresFixture fixture
         await using var second = fixture.CreateContext();
 
         var results = await Task.WhenAll(
-            new OrderService(first).PaymentAsync(firstOrderId, buyerId),
-            new OrderService(second).PaymentAsync(secondOrder.OrderId, buyerId));
+            PurchaseOutcomeAsync(async () => await new OrderService(first).PaymentAsync(firstOrderId, buyerId)),
+            PurchaseOutcomeAsync(async () => await new OrderService(second).PaymentAsync(secondOrder.OrderId, buyerId)));
 
-        Assert.Equal(new[] { "cancelled", "paid" },
-            results.Select(order => order!.Status).OrderBy(status => status).ToArray());
+        Assert.Equal(new[] { "conflict", "paid" },
+            results.OrderBy(status => status).ToArray());
         Assert.Equal(0, await StockAsync(first, productId));
     }
 
@@ -186,11 +191,11 @@ public sealed class SimulatedPaymentPostgresTests(PaymentPostgresFixture fixture
         await using var second = fixture.CreateContext();
 
         var results = await Task.WhenAll(
-            new OrderService(first).CreateAndPayAsync(buyerId, Guid.NewGuid().ToString(), request),
-            new OrderService(second).CreateAndPayAsync(buyerId, Guid.NewGuid().ToString(), request));
+            PurchaseOutcomeAsync(async () => await new OrderService(first).CreateAndPayAsync(buyerId, Guid.NewGuid().ToString(), request)),
+            PurchaseOutcomeAsync(async () => await new OrderService(second).CreateAndPayAsync(buyerId, Guid.NewGuid().ToString(), request)));
 
-        Assert.Equal(new[] { "cancelled", "paid" },
-            results.Select(order => order.Status).OrderBy(status => status).ToArray());
+        Assert.Equal(new[] { "conflict", "paid" },
+            results.OrderBy(status => status).ToArray());
         Assert.Equal(0, await StockAsync(first, productId));
     }
 
@@ -217,13 +222,13 @@ public sealed class SimulatedPaymentPostgresTests(PaymentPostgresFixture fixture
         await using var second = fixture.CreateContext();
 
         var results = await Task.WhenAll(
-            new OrderService(first).CreateAndPayAsync(buyerId, Guid.NewGuid().ToString(),
-                new CreateOrderRequestDto { Items = [firstItem, secondItem] }),
-            new OrderService(second).CreateAndPayAsync(buyerId, Guid.NewGuid().ToString(),
-                new CreateOrderRequestDto { Items = [secondItem, firstItem] }));
+            PurchaseOutcomeAsync(async () => await new OrderService(first).CreateAndPayAsync(buyerId, Guid.NewGuid().ToString(),
+                new CreateOrderRequestDto { Items = [firstItem, secondItem] })),
+            PurchaseOutcomeAsync(async () => await new OrderService(second).CreateAndPayAsync(buyerId, Guid.NewGuid().ToString(),
+                new CreateOrderRequestDto { Items = [secondItem, firstItem] })));
 
-        Assert.Equal(new[] { "cancelled", "paid" },
-            results.Select(order => order.Status).OrderBy(status => status).ToArray());
+        Assert.Equal(new[] { "conflict", "paid" },
+            results.OrderBy(status => status).ToArray());
         Assert.Equal(0, await StockAsync(first, productId));
         Assert.Equal(0, await StockAsync(first, secondProduct.ProductId));
     }
@@ -239,19 +244,18 @@ public sealed class SimulatedPaymentPostgresTests(PaymentPostgresFixture fixture
         var results = await Task.WhenAll(keys.Select(async key =>
         {
             await using var db = fixture.CreateContext(barrier);
-            return await new OrderService(db).CreateAndPayAsync(buyerId, key, request);
+            return await PurchaseOutcomeAsync(async () => await new OrderService(db).CreateAndPayAsync(buyerId, key, request));
         })).WaitAsync(TimeSpan.FromSeconds(90));
 
-        Assert.Single(results.Where(order => order.Status == "paid"));
-        Assert.Equal(49, results.Count(order => order.Status == "cancelled"));
+        Assert.Single(results.Where(status => status == "paid"));
+        Assert.Equal(49, results.Count(status => status == "conflict"));
         await using var verification = fixture.CreateContext();
         Assert.Equal(0, await StockAsync(verification, productId));
         Assert.Equal(ProductStatus.OutOfStock, await verification.Products
             .Where(product => product.ProductId == productId)
             .Select(product => product.Status).SingleAsync());
         Assert.Equal(1, await verification.Orders.CountAsync(order =>
-            order.BuyerId == buyerId && keys.Contains(order.IdempotencyKey!)
-            && order.Status == OrderStatus.Paid));
+            order.BuyerId == buyerId && keys.Contains(order.IdempotencyKey!)));
     }
 
     [PaymentPostgresFact]
@@ -527,27 +531,20 @@ public sealed class SimulatedPaymentPostgresTests(PaymentPostgresFixture fixture
         client.DefaultRequestHeaders.Remove("Idempotency-Key");
         client.DefaultRequestHeaders.Add("Idempotency-Key", Guid.NewGuid().ToString());
         using var noStock = await client.PostAsJsonAsync("/api/v1/orders", request);
-        var cancelled = await noStock.Content.ReadFromJsonAsync<OrderResponseDto>();
-        Assert.Equal(HttpStatusCode.Created, noStock.StatusCode);
-        Assert.NotNull(cancelled);
-        Assert.Equal("cancelled", cancelled.Status);
+        var error = await noStock.Content.ReadFromJsonAsync<OrderErrorDto>();
+        Assert.Equal(HttpStatusCode.Conflict, noStock.StatusCode);
+        Assert.Equal("INSUFFICIENT_STOCK", error!.Code);
+        Assert.Equal(productId, error.ProductId);
+        Assert.Equal(0, error.AvailableQuantity);
         Assert.Equal(0, await StockAsync(db, productId));
         Assert.Equal(2, await StockAsync(db, secondProduct.ProductId));
-
-        await db.Products.Where(product => product.ProductId == productId)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(product => product.StockQuantity, 1));
-        using var cancelledRetry = await client.PostAsJsonAsync("/api/v1/orders", request);
-        var retriedCancelled = await cancelledRetry.Content.ReadFromJsonAsync<OrderResponseDto>();
-        Assert.Equal(HttpStatusCode.Created, cancelledRetry.StatusCode);
-        Assert.Equal(cancelled.OrderId, retriedCancelled!.OrderId);
-        Assert.Equal("cancelled", retriedCancelled.Status);
-        Assert.Equal(1, await StockAsync(db, productId));
-        Assert.Equal(2, await StockAsync(db, secondProduct.ProductId));
+        var rejectedKey = client.DefaultRequestHeaders.GetValues("Idempotency-Key").Single();
+        Assert.False(await db.Orders.AnyAsync(order => order.IdempotencyKey == rejectedKey));
         await app.StopAsync();
     }
 
     [PaymentPostgresFact]
-    public async Task Payment_AnyInsufficientItemCancelsWithoutPartialDeduction()
+    public async Task Payment_AnyInsufficientItemRejectsWithoutPartialDeduction()
     {
         var (buyerId, productId, orderId) = await CreateOrderAsync(stock: 2, quantity: 1);
         await using var db = fixture.CreateContext();
@@ -575,12 +572,59 @@ public sealed class SimulatedPaymentPostgresTests(PaymentPostgresFixture fixture
         });
         await db.SaveChangesAsync();
 
-        var result = await new OrderService(db).PaymentAsync(orderId, buyerId);
+        var error = await Assert.ThrowsAsync<OrderException>(() =>
+            new OrderService(db).PaymentAsync(orderId, buyerId));
 
-        Assert.NotNull(result);
-        Assert.Equal("cancelled", result.Status);
+        Assert.Equal(409, error.StatusCode);
+        Assert.Equal(0, error.AvailableQuantity);
+        Assert.Equal(OrderStatus.Pending, await StatusAsync(db, orderId));
         Assert.Equal(2, await StockAsync(db, productId));
         Assert.Equal(0, await StockAsync(db, secondProduct.ProductId));
+    }
+
+    private static async Task<string> PurchaseOutcomeAsync(Func<Task<OrderResponseDto?>> purchase)
+    {
+        try
+        {
+            return (await purchase())!.Status;
+        }
+        catch (OrderException error)
+        {
+            Assert.Equal(409, error.StatusCode);
+            Assert.Equal("INSUFFICIENT_STOCK", error.Code);
+            Assert.Equal(0, error.AvailableQuantity);
+            return "conflict";
+        }
+    }
+
+    [PaymentPostgresFact]
+    public async Task Payment_RevalidatesPublicationAndOwnerBeforeDeducting()
+    {
+        // Arrange
+        var (buyerId, productId, orderId) = await CreateOrderAsync(stock: 2, quantity: 1);
+        await using var db = fixture.CreateContext();
+        await db.Products.Where(product => product.ProductId == productId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(product => product.Status, ProductStatus.Withdrawn));
+
+        // Act
+        var unpublished = await Assert.ThrowsAsync<OrderException>(() =>
+            new OrderService(db).PaymentAsync(orderId, buyerId));
+
+        // Assert
+        Assert.Equal(404, unpublished.StatusCode);
+        Assert.Equal(2, await StockAsync(db, productId));
+        Assert.Equal(OrderStatus.Pending, await StatusAsync(db, orderId));
+
+        await db.Products.Where(product => product.ProductId == productId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(product => product.Status, ProductStatus.Published));
+        var sellerId = await db.Products.Where(product => product.ProductId == productId)
+            .Select(product => product.SellerId).SingleAsync();
+        await db.SellerProfiles.Where(seller => seller.SellerId == sellerId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(seller => seller.UserId, buyerId));
+        var ownProduct = await Assert.ThrowsAsync<OrderException>(() =>
+            new OrderService(db).PaymentAsync(orderId, buyerId));
+        Assert.Equal("OWN_PRODUCT_PURCHASE", ownProduct.Code);
+        Assert.Equal(2, await StockAsync(db, productId));
     }
 
     private async Task<(Guid BuyerId, int ProductId, int OrderId)> CreateOrderAsync(
