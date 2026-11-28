@@ -274,6 +274,7 @@ public sealed class OrderServiceTests
         var (buyerId, product) = await SeedProductAsync(context);
         var trackedProduct = await context.Products.SingleAsync();
         trackedProduct.Price = 2000m;
+        trackedProduct.StockQuantity = int.MaxValue;
         await context.SaveChangesAsync();
 
         var exception = await Assert.ThrowsAsync<OrderException>(() =>
@@ -284,6 +285,72 @@ public sealed class OrderServiceTests
 
         Assert.Equal("ORDER_TOTAL_TOO_LARGE", exception.Code);
         Assert.Empty(context.Orders);
+    }
+
+    [Theory]
+    [InlineData(ProductStatus.Draft)]
+    [InlineData(ProductStatus.Withdrawn)]
+    [InlineData(ProductStatus.Archived)]
+    public async Task CreateAsync_RejectsUnpublishedProduct(ProductStatus status)
+    {
+        // Arrange
+        await using var context = CreateContext();
+        var (buyerId, product) = await SeedProductAsync(context);
+        await context.Products.ForEachAsync(row => row.Status = status);
+        await context.SaveChangesAsync();
+
+        // Act
+        var error = await Assert.ThrowsAsync<OrderException>(() => new OrderService(context)
+            .CreateAsync(buyerId, "unpublished", new() { ProductId = product.ProductId, Quantity = 1 }));
+
+        // Assert
+        Assert.Equal(404, error.StatusCode);
+        Assert.Empty(context.Orders);
+    }
+
+    [Fact]
+    public async Task CreateAsync_RejectsOwnProduct()
+    {
+        // Arrange
+        await using var context = CreateContext();
+        var (_, product) = await SeedProductAsync(context);
+        var ownerId = product.Seller.UserId;
+
+        // Act
+        var error = await Assert.ThrowsAsync<OrderException>(() => new OrderService(context)
+            .CreateAsync(ownerId, "own-product", new() { ProductId = product.ProductId, Quantity = 1 }));
+
+        // Assert
+        Assert.Equal(409, error.StatusCode);
+        Assert.Equal("OWN_PRODUCT_PURCHASE", error.Code);
+        Assert.Empty(context.Orders);
+        Assert.Equal(4, (await context.Products.SingleAsync()).StockQuantity);
+    }
+
+    [Theory]
+    [InlineData(ProductStatus.Published, 4, 5)]
+    [InlineData(ProductStatus.OutOfStock, 0, 1)]
+    public async Task CreateAsync_RejectsInsufficientStockWithAvailableQuantity(ProductStatus status, int stock, int quantity)
+    {
+        // Arrange
+        await using var context = CreateContext();
+        var (buyerId, product) = await SeedProductAsync(context);
+        var tracked = await context.Products.SingleAsync();
+        tracked.Status = status;
+        tracked.StockQuantity = stock;
+        await context.SaveChangesAsync();
+
+        // Act
+        var error = await Assert.ThrowsAsync<OrderException>(() => new OrderService(context)
+            .CreateAsync(buyerId, "no-stock", new() { ProductId = product.ProductId, Quantity = quantity }));
+
+        // Assert
+        Assert.Equal(409, error.StatusCode);
+        Assert.Equal("INSUFFICIENT_STOCK", error.Code);
+        Assert.Equal(product.ProductId, error.ProductId);
+        Assert.Equal(stock, error.AvailableQuantity);
+        Assert.Empty(context.Orders);
+        Assert.Equal(stock, (await context.Products.SingleAsync()).StockQuantity);
     }
 
     private static ApplicationDbContext CreateContext()

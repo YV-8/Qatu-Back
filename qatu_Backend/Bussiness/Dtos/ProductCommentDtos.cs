@@ -16,3 +16,9 @@ public sealed record ProductCommentResponseDto(
     int Rating,
     DateTime CreatedAt);
 
+
+public sealed record ProductCommentsPageResponseDto(
+    IReadOnlyList<ProductCommentResponseDto> Data,
+    int Page,
+    int Limit,
+    int Total);

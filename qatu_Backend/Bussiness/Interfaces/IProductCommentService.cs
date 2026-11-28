@@ -4,8 +4,10 @@ namespace qatu_Backend.Bussiness.Interfaces;
 
 public interface IProductCommentService
 {
-    Task<IReadOnlyList<ProductCommentResponseDto>> GetByProductAsync(
+    Task<ProductCommentsPageResponseDto> GetByProductAsync(
         int productId,
+        int page = 1,
+        int limit = 20,
         CancellationToken cancellationToken = default);
 
     Task<ProductCommentResponseDto> CreateAsync(

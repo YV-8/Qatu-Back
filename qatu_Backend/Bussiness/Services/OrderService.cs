@@ -12,12 +12,17 @@ public sealed class OrderException : Exception
 {
     public int StatusCode { get; }
     public string Code { get; }
+    public int? ProductId { get; }
+    public int? AvailableQuantity { get; }
 
-    public OrderException(int statusCode, string code, string message)
+    public OrderException(int statusCode, string code, string message,
+        int? productId = null, int? availableQuantity = null)
         : base(message)
     {
         StatusCode = statusCode;
         Code = code;
+        ProductId = productId;
+        AvailableQuantity = availableQuantity;
     }
 }
 
@@ -74,10 +79,8 @@ public sealed class OrderService : IOrderService
         var productIds = requestedItems.Select(item => item.ProductId).ToArray();
         var products = await _db.Products
             .AsNoTracking()
-            .Where(
-                candidate => productIds.Contains(candidate.ProductId)
-                    && candidate.Status == ProductStatus.Published
-                    && candidate.Seller.Status == SellerStatus.Approved)
+            .Include(candidate => candidate.Seller)
+            .Where(candidate => productIds.Contains(candidate.ProductId))
             .ToDictionaryAsync(candidate => candidate.ProductId, cancellationToken);
 
         if (products.Count != requestedItems.Count)
@@ -86,6 +89,12 @@ public sealed class OrderService : IOrderService
                 StatusCodes.Status404NotFound,
                 "PRODUCT_NOT_FOUND",
                 "One or more published products do not exist.");
+        }
+
+        foreach (var item in requestedItems)
+        {
+            var product = products[item.ProductId];
+            ValidatePurchase(product, product.Seller, buyerId, item.Quantity);
         }
 
         if (products.Values.Any(product => product.Currency != "USD"))
@@ -163,12 +172,14 @@ public sealed class OrderService : IOrderService
         CreateOrderRequestDto request,
         CancellationToken cancellationToken = default)
     {
+        var stockUpdates = new List<(int ProductId, int StockQuantity, ProductStatus Status)>();
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
         var created = await CreateAsync(buyerId, idempotencyKey, request, cancellationToken);
         var order = await ProcessPaymentAsync(
-            created.OrderId, buyerId, returnCompleted: true, cancellationToken)
+            created.OrderId, buyerId, returnCompleted: true, stockUpdates, cancellationToken)
             ?? throw new InvalidOperationException($"Created order {created.OrderId} could not be found.");
         await transaction.CommitAsync(cancellationToken);
+        await NotifyStockUpdatesAsync(stockUpdates, cancellationToken);
         return order;
     }
 
@@ -227,10 +238,12 @@ public sealed class OrderService : IOrderService
         Guid buyerId,
         CancellationToken cancellationToken = default)
     {
+        var stockUpdates = new List<(int ProductId, int StockQuantity, ProductStatus Status)>();
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
         var order = await ProcessPaymentAsync(
-            orderId, buyerId, returnCompleted: false, cancellationToken);
+            orderId, buyerId, returnCompleted: false, stockUpdates, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        await NotifyStockUpdatesAsync(stockUpdates, cancellationToken);
         return order;
     }
 
@@ -238,6 +251,7 @@ public sealed class OrderService : IOrderService
         int orderId,
         Guid buyerId,
         bool returnCompleted,
+        ICollection<(int ProductId, int StockQuantity, ProductStatus Status)> stockUpdates,
         CancellationToken cancellationToken)
     {
         var orders = await _db.Orders
@@ -288,7 +302,6 @@ public sealed class OrderService : IOrderService
             throw new InvalidOperationException($"Order {orderId} has no items.");
         }
 
-        var sufficientStock = true;
         foreach (var item in quantities)
         {
             // NO KEY UPDATE is compatible with order-item foreign key locks.
@@ -301,55 +314,51 @@ public sealed class OrderService : IOrderService
                 .AsNoTracking()
                 .ToListAsync(cancellationToken);
             var product = products.SingleOrDefault()
-                ?? throw new InvalidOperationException(
-                    $"Order {orderId} references a missing product {item.ProductId}.");
-
-            if (product.StockQuantity < item.Quantity)
-            {
-                sufficientStock = false;
-            }
+                ?? throw new OrderException(404, "PRODUCT_NOT_FOUND", "The product does not exist.", item.ProductId);
+            var seller = await _db.SellerProfiles.AsNoTracking()
+                .SingleAsync(candidate => candidate.SellerId == product.SellerId, cancellationToken);
+            ValidatePurchase(product, seller, buyerId, item.Quantity);
         }
 
-        if (sufficientStock)
+        foreach (var item in quantities)
         {
-            foreach (var item in quantities)
+            var quantity = checked((int)item.Quantity);
+            var affectedRows = await _db.Products
+                .Where(product => product.ProductId == item.ProductId
+                    && product.StockQuantity >= quantity)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(
+                            product => product.StockQuantity,
+                            product => product.StockQuantity - quantity)
+                        .SetProperty(
+                            product => product.Status,
+                            product => product.StockQuantity - quantity <= 0
+                                ? ProductStatus.OutOfStock
+                                : product.Status),
+                    cancellationToken);
+
+            if (affectedRows != 1)
             {
-                var quantity = checked((int)item.Quantity);
-                await _db.Products
+                var available = await _db.Products.AsNoTracking()
                     .Where(product => product.ProductId == item.ProductId)
-                    .ExecuteUpdateAsync(
-                        setters => setters
-                            .SetProperty(
-                                product => product.StockQuantity,
-                                product => product.StockQuantity - quantity)
-                            .SetProperty(
-                                product => product.Status,
-                                product => product.StockQuantity - quantity <= 0
-                                    ? ProductStatus.OutOfStock
-                                    : product.Status),
-                        cancellationToken);
+                    .Select(product => product.StockQuantity)
+                    .SingleAsync(cancellationToken);
+                throw InsufficientStock(item.ProductId, available);
+            }
 
-                if (_stockNotifier is not null)
-                {
-                    var latest = await _db.Products
-                        .AsNoTracking()
-                        .Where(p => p.ProductId == item.ProductId)
-                        .Select(p => new { p.StockQuantity, p.Status })
-                        .FirstOrDefaultAsync(cancellationToken);
-
-                    if (latest is not null)
-                    {
-                        await _stockNotifier.NotifyStockUpdatedAsync(
-                            item.ProductId,
-                            latest.StockQuantity,
-                            latest.Status,
-                            cancellationToken);
-                    }
-                }
+            if (_stockNotifier is not null)
+            {
+                var latest = await _db.Products
+                    .AsNoTracking()
+                    .Where(p => p.ProductId == item.ProductId)
+                    .Select(p => new { p.StockQuantity, p.Status })
+                    .SingleAsync(cancellationToken);
+                stockUpdates.Add((item.ProductId, latest.StockQuantity, latest.Status));
             }
         }
 
-        var status = sufficientStock ? OrderStatus.Paid : OrderStatus.Cancelled;
+        var status = OrderStatus.Paid;
         var now = DateTime.UtcNow;
         await _db.Orders
             .Where(candidate => candidate.OrderId == orderId)
@@ -361,6 +370,47 @@ public sealed class OrderService : IOrderService
         order.Status = status;
         order.UpdatedAt = now;
         return ToResponse(order);
+    }
+
+    private static void ValidatePurchase(Product product, SellerProfile seller, Guid buyerId, long quantity)
+    {
+        if ((product.Status != ProductStatus.Published && product.Status != ProductStatus.OutOfStock)
+            || seller.Status != SellerStatus.Approved)
+        {
+            throw new OrderException(404, "PRODUCT_NOT_FOUND",
+                "The product is not available for purchase.", product.ProductId);
+        }
+
+        if (seller.UserId == buyerId)
+        {
+            throw new OrderException(409, "OWN_PRODUCT_PURCHASE",
+                "You cannot purchase your own product.", product.ProductId);
+        }
+
+        if (product.StockQuantity < quantity || product.Status == ProductStatus.OutOfStock)
+        {
+            throw InsufficientStock(product.ProductId, product.StockQuantity);
+        }
+    }
+
+    private static OrderException InsufficientStock(int productId, int availableQuantity) =>
+        new(409, "INSUFFICIENT_STOCK", "There is not enough stock to complete the purchase.",
+            productId, availableQuantity);
+
+    private async Task NotifyStockUpdatesAsync(
+        IEnumerable<(int ProductId, int StockQuantity, ProductStatus Status)> stockUpdates,
+        CancellationToken cancellationToken)
+    {
+        if (_stockNotifier is null)
+        {
+            return;
+        }
+
+        foreach (var update in stockUpdates)
+        {
+            await _stockNotifier.NotifyStockUpdatedAsync(
+                update.ProductId, update.StockQuantity, update.Status, cancellationToken);
+        }
     }
 
     private Task<Order?> FindByIdempotencyKeyAsync(

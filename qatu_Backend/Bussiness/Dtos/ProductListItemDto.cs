@@ -5,6 +5,7 @@ public sealed record RatingSummaryDto(double? Average, int Count);
 public sealed class ProductListItemDto
 {
     public int ProductId { get; init; }
+    public Guid SellerId { get; init; }
     public required string Name { get; init; }
     public string? Description { get; init; }
     public decimal Price { get; init; }
