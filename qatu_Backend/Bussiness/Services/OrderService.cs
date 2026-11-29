@@ -183,6 +183,41 @@ public sealed class OrderService : IOrderService
         return order;
     }
 
+    public async Task<BuyerOrderHistoryResponseDto> GetHistoryAsync(
+        Guid buyerId,
+        int page = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        if (page < 1 || pageSize is < 1 or > 100)
+        {
+            throw new OrderException(
+                StatusCodes.Status400BadRequest,
+                "INVALID_PAGINATION",
+                "Page must be positive and pageSize must be between 1 and 100.");
+        }
+
+        var query = _db.Orders.AsNoTracking()
+            .Where(order => order.BuyerId == buyerId);
+        var totalCount = await query.CountAsync(cancellationToken);
+        var offset = ((long)page - 1) * pageSize;
+        if (offset >= totalCount)
+        {
+            return new BuyerOrderHistoryResponseDto([], page, pageSize, totalCount);
+        }
+
+        var orders = await query
+            .OrderByDescending(order => order.CreatedAt)
+            .ThenByDescending(order => order.OrderId)
+            .Skip((int)offset)
+            .Take(pageSize)
+            .Include(order => order.Items)
+            .ToListAsync(cancellationToken);
+
+        return new BuyerOrderHistoryResponseDto(
+            orders.Select(ToResponse).ToArray(), page, pageSize, totalCount);
+    }
+
     public async Task<OrderResponseDto?> GetByIdAsync(
         int orderId,
         Guid buyerId,

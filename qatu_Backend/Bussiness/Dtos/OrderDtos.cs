@@ -46,6 +46,13 @@ public sealed record OrderResponseDto(
     IReadOnlyList<OrderItemResponseDto> Items,
     DateTimeOffset CreatedAt);
 
+/// <summary>A page of the authenticated buyer's orders, newest first.</summary>
+public sealed record BuyerOrderHistoryResponseDto(
+    IReadOnlyList<OrderResponseDto> Items,
+    int Page,
+    int PageSize,
+    int TotalCount);
+
 /// <summary>Purchase failure, including current stock when availability prevents checkout.</summary>
 public sealed record OrderErrorDto(
     string Code,
@@ -54,3 +61,4 @@ public sealed record OrderErrorDto(
     int? ProductId = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     int? AvailableQuantity = null);
+

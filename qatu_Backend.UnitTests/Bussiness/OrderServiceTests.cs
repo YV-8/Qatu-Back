@@ -12,6 +12,80 @@ namespace qatu_Backend.UnitTests.Bussiness;
 public sealed class OrderServiceTests
 {
     [Fact]
+    public async Task GetHistoryAsync_ReturnsOnlyBuyerOrdersNewestFirstAcrossPages()
+    {
+        await using var context = CreateContext();
+        var buyerId = Guid.NewGuid();
+        var now = DateTime.UtcNow;
+        context.Orders.AddRange(
+            new Order { OrderId = 1, BuyerId = buyerId, CreatedAt = now.AddDays(-1) },
+            new Order { OrderId = 2, BuyerId = buyerId, CreatedAt = now },
+            new Order { OrderId = 3, BuyerId = buyerId, CreatedAt = now },
+            new Order { OrderId = 4, BuyerId = Guid.NewGuid(), CreatedAt = now.AddDays(1) });
+        await context.SaveChangesAsync();
+        var service = new OrderService(context);
+
+        var firstPage = await service.GetHistoryAsync(buyerId, page: 1, pageSize: 2);
+        var secondPage = await service.GetHistoryAsync(buyerId, page: 2, pageSize: 2);
+        var beyondLastPage = await service.GetHistoryAsync(buyerId, page: int.MaxValue, pageSize: 100);
+        var emptyHistory = await service.GetHistoryAsync(Guid.NewGuid());
+
+        Assert.Equal(new[] { 3, 2 }, firstPage.Items.Select(order => order.OrderId));
+        Assert.Equal(3, firstPage.TotalCount);
+        Assert.Equal(1, firstPage.Page);
+        Assert.Equal(2, firstPage.PageSize);
+        Assert.Equal(1, Assert.Single(secondPage.Items).OrderId);
+        Assert.Equal(3, secondPage.TotalCount);
+        Assert.Empty(beyondLastPage.Items);
+        Assert.Equal(3, beyondLastPage.TotalCount);
+        Assert.Empty(emptyHistory.Items);
+        Assert.Equal(0, emptyHistory.TotalCount);
+    }
+
+    [Fact]
+    public async Task GetHistoryAsync_UsesPurchaseSnapshotsAfterProductChanges()
+    {
+        await using var context = CreateContext();
+        var (buyerId, product) = await SeedProductAsync(context);
+        var service = new OrderService(context);
+        var created = await service.CreateAsync(buyerId, "history-snapshot", new CreateOrderRequestDto
+        {
+            Items = [new CreateOrderItemRequestDto { ProductId = product.ProductId, Quantity = 2 }]
+        });
+        var savedProduct = await context.Products.SingleAsync();
+        savedProduct.Name = "Updated product";
+        savedProduct.Price = 999m;
+        savedProduct.Status = ProductStatus.Withdrawn;
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+
+        var history = await service.GetHistoryAsync(buyerId);
+
+        var order = Assert.Single(history.Items);
+        Assert.Equal(created.OrderId, order.OrderId);
+        Assert.Equal(57.5m, order.TotalAmount);
+        var item = Assert.Single(order.Items);
+        Assert.Equal("Taza artesanal", item.ProductName);
+        Assert.Equal(28.75m, item.UnitPrice);
+        Assert.Equal(2, item.Quantity);
+    }
+
+    [Theory]
+    [InlineData(0, 10)]
+    [InlineData(-1, 10)]
+    [InlineData(1, 0)]
+    [InlineData(1, 101)]
+    public async Task GetHistoryAsync_RejectsInvalidPagination(int page, int pageSize)
+    {
+        await using var context = CreateContext();
+        var exception = await Assert.ThrowsAsync<OrderException>(() =>
+            new OrderService(context).GetHistoryAsync(Guid.NewGuid(), page, pageSize));
+
+        Assert.Equal(StatusCodes.Status400BadRequest, exception.StatusCode);
+        Assert.Equal("INVALID_PAGINATION", exception.Code);
+    }
+
+    [Fact]
     public async Task CreateAsync_SnapshotsProductAndRetryReturnsOriginalOrder()
     {
         await using var context = CreateContext();
